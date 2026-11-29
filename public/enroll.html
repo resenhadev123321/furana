@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Furana — Cadastrar rosto</title>
+<link rel="icon" href="orb.png">
+<style>
+:root{--bg:#07070a;--pn:#0c0c10;--ln:#1b1b23;--tx:#f4f4f7;--mu:#8d8d99;--vd:#1fe08a;--vm:#ff3b4e;--lv:#b9a2ff}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--tx);font:14px/1.4 Inter,system-ui,sans-serif;display:grid;place-items:center;overflow:hidden}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:16px;padding:26px 28px;width:min(440px,92vw);box-shadow:0 20px 60px #000a;display:flex;flex-direction:column;gap:13px}
+h1{font:700 19px/1.2 Unbounded,sans-serif;letter-spacing:.1em;text-align:center}
+.sub{color:var(--mu);text-align:center;font-size:12px}
+video{width:100%;aspect-ratio:4/3;background:#000;border-radius:12px;border:1px solid var(--ln);object-fit:cover;transform:scaleX(-1)}
+.row{display:flex;gap:8px}
+button{flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--ln);background:#16161c;color:var(--tx);font-weight:600;cursor:pointer;font:inherit}
+button.primary{background:var(--lv);color:#0b0b10;border-color:var(--lv)}
+button:disabled{opacity:.55;cursor:default}
+input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--ln);background:#101016;color:var(--tx);font:inherit}
+.status{font-size:12px;color:var(--mu);text-align:center;min-height:18px}
+.status.ok{color:var(--vd)} .status.err{color:var(--vm)}
+.dica{font-size:11.5px;line-height:1.5;color:var(--mu);text-align:center}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>CADASTRAR ROSTO</h1>
+  <div class="sub">Olhe para a câmera. Seu rosto é guardado só neste computador, como um código matemático — nenhuma foto é salva.</div>
+  <video id="cam" autoplay playsinline muted></video>
+  <input id="senha" class="hidden" type="password" placeholder="Sua senha atual" autocomplete="current-password">
+  <div class="row">
+    <button id="btnCad" class="primary">Cadastrar meu rosto</button>
+    <button id="btnVoltar">Voltar</button>
+  </div>
+  <div class="dica" id="dica"></div>
+  <div class="status" id="status"></div>
+</div>
+<script src="face-api.min.js"></script>
+<script src="enroll.js"></script>
+</body>
+</html>

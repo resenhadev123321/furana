@@ -1,0 +1,74 @@
+/* Furana — aba Núcleo: agentes, execuções, memória, projetos, sugestões, padrões, previsão e segurança. */
+#v-nucleo{gap:10px}
+.nu-abas{display:flex;flex-wrap:wrap;gap:6px;flex:none}
+.nu-abas button{background:#111118;border:1px solid var(--ln);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;color:var(--mu)}
+.nu-abas button:hover{color:var(--tx);border-color:#2c2c3a}
+.nu-abas button[aria-pressed=true]{background:var(--lv);border-color:var(--lv);color:#120d26}
+.nu-status{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.nu-chip{display:inline-flex;gap:6px;align-items:center;background:#111118;border:1px solid var(--ln);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600;color:#cfcfda;white-space:nowrap}
+.nu-chip b{color:var(--tx);font-weight:700}
+.nu-chip.vd b{color:var(--vd)}
+.nu-chip.am b{color:var(--am)}
+.nu-chip.vm b{color:var(--vm)}
+.nu-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.nu-card{background:#0d0d13;border:1px solid var(--ln);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.nu-card h3{font-size:13px;font-weight:700;letter-spacing:.02em;color:var(--tx)}
+.nu-card .nu-num{font-size:26px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.nu-card .nu-sub{font-size:11.5px;color:var(--mu);line-height:1.45}
+.nu-linha{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px;color:var(--mu)}
+.nu-linha b{color:var(--tx);font-variant-numeric:tabular-nums}
+.nu-form{display:grid;gap:8px;background:#0d0d13;border:1px solid var(--ln);border-radius:12px;padding:12px 14px}
+.nu-form .nu-l2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.nu-form label{display:grid;gap:4px;font-size:11px;font-weight:600;color:var(--mu);letter-spacing:.03em;text-transform:uppercase}
+.nu-form input,.nu-form select,.nu-form textarea{background:#08080c;border:1px solid var(--ln);border-radius:8px;color:var(--tx);padding:8px 10px;font:inherit;font-size:12.5px;width:100%}
+.nu-form textarea{resize:vertical;min-height:64px}
+.nu-form input:focus,.nu-form select:focus,.nu-form textarea:focus{outline:none;border-color:var(--lv)}
+.nu-form .nu-acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.nu-lista{display:grid;gap:8px}
+.nu-item{background:#0d0d13;border:1px solid var(--ln);border-radius:10px;padding:10px 12px;display:grid;gap:6px;min-width:0}
+.nu-item.alta{border-left:3px solid var(--vm)}
+.nu-item.media{border-left:3px solid var(--am)}
+.nu-item.baixa{border-left:3px solid var(--vd)}
+.nu-item-topo{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;min-width:0}
+.nu-item-topo b{font-size:12.5px;font-weight:700;line-height:1.35;min-width:0;overflow-wrap:anywhere}
+.nu-item p{font-size:12px;color:#c3c3cf;line-height:1.5;overflow-wrap:anywhere}
+.nu-item small{font-size:11px;color:var(--mu)}
+.nu-item .nu-acoes{display:flex;gap:6px;flex-wrap:wrap}
+.nu-badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:700;letter-spacing:.02em;white-space:nowrap;border:1px solid transparent}
+.nu-badge.ok{background:#0e2a1d;color:#62e6a8;border-color:#1c4a34}
+.nu-badge.erro{background:#2c1015;color:#ff8d99;border-color:#4a1820}
+.nu-badge.espera{background:#2b2410;color:#ffd479;border-color:#4a3d18}
+.nu-badge.info{background:#181826;color:#c9b9ff;border-color:#2c2c46}
+.nu-badge.neutro{background:#15151d;color:#a9a9b8;border-color:#26262f}
+.nu-prog{height:6px;border-radius:999px;background:#1a1a24;overflow:hidden}
+.nu-prog i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--lv),var(--vd));transition:width .35s}
+.nu-tarefas{display:grid;gap:5px;margin-top:2px}
+.nu-tarefa{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font-size:11.5px;color:#c7c7d3;background:#0a0a0f;border:1px solid #191922;border-radius:7px;padding:5px 8px}
+.nu-tarefa b{font-weight:600;color:var(--tx);overflow-wrap:anywhere}
+.nu-tarefa small{color:var(--mu)}
+.nu-det{background:#0a0a10;border:1px solid #20202b;border-radius:12px;padding:12px 14px;display:grid;gap:10px}
+.nu-det h4{font-size:13px;font-weight:700}
+.nu-det pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 Inter,system-ui,sans-serif;color:#d4d4de;background:#07070b;border:1px solid #171720;border-radius:8px;padding:10px;max-height:340px;overflow:auto}
+.nu-vazio{color:var(--mu);font-size:12.5px;padding:10px 2px}
+.nu-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.nu-tabela{display:grid;gap:2px}
+.nu-tabela .nu-tr{display:grid;grid-template-columns:1fr auto;gap:10px;padding:6px 8px;border-radius:6px;font-size:12px;color:#c7c7d3}
+.nu-tabela .nu-tr:nth-child(odd){background:#0a0a0f}
+.nu-tabela .nu-tr b{color:var(--tx);font-variant-numeric:tabular-nums}
+.nu-tags{display:flex;flex-wrap:wrap;gap:4px}
+.nu-tag{background:#16161f;border:1px solid #24242f;border-radius:999px;padding:1px 7px;font-size:10.5px;color:#b9b9c7}
+.nu-agentes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}
+.nu-agente{background:#0a0a10;border:1px solid #1c1c26;border-radius:9px;padding:9px 10px;display:grid;gap:3px}
+.nu-agente b{font-size:12px}
+.nu-agente p{font-size:11.5px;color:var(--mu);line-height:1.45}
+.nu-agente small{font-size:10.5px;color:#8f8fa0}
+.nu-barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.nu-sep{height:1px;background:var(--ln);margin:2px 0}
+.nu-select-nivel{max-width:260px}
+.nu-alerta{background:#2b2410;border:1px solid #4a3d18;color:#ffd479;border-radius:8px;padding:8px 10px;font-size:12px}
+.nu-risco{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.nu-risco .nu-prog{grid-column:1/-1}
+@media (max-width:720px){
+  .nu-grade{grid-template-columns:1fr}
+  .nu-tarefa{grid-template-columns:1fr auto}
+}

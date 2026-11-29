@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quadro de Investigação</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Caveat:wght@600&display=swap">
+<style>
+:root{--bg:#e9e6df;--fg:#1d1b18;--bar:#fbfaf7;--bd:#c9c4b8;--btn:#fff;--ac:#a3141b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171513;--fg:#ece8df;--bar:#25221f;--bd:#46403a;--btn:#33302c}}
+:root[data-theme="dark"]{--bg:#171513;--fg:#ece8df;--bar:#25221f;--bd:#46403a;--btn:#33302c}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+body{margin:0;height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,sans-serif}
+#bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;background:var(--bar);border-bottom:2px solid var(--ac)}
+#bar b{font:16px 'Special Elite','Courier New',monospace;margin-right:8px}
+#bar button{font:inherit;color:var(--fg);background:var(--btn);border:1px solid var(--bd);border-radius:6px;padding:5px 10px;cursor:pointer}
+#bar button:hover:not(:disabled){border-color:var(--ac)}
+#bar button:disabled{opacity:.4;cursor:default}
+#hint{flex-basis:100%;font-size:12px;opacity:.7}
+#wrap{flex:1;overflow:auto;position:relative;border:10px solid #4a2f1c;border-width:10px 0 0}
+#board{position:relative;width:3000px;height:2000px;background-color:#b8864f;
+background-image:radial-gradient(rgba(60,30,5,.22) 1px,transparent 1.6px),radial-gradient(rgba(255,230,180,.18) 1px,transparent 1.8px);
+background-size:7px 7px,11px 11px;background-position:0 0,3px 5px;box-shadow:inset 0 0 80px rgba(40,20,0,.45)}
+#svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.str{fill:none;stroke:#c0151b;stroke-width:2.6;stroke-linecap:round;filter:drop-shadow(1px 3px 1px rgba(0,0,0,.45))}
+.str.sel{stroke:#ffe14d;stroke-width:3.4}
+.str.tmp{stroke-dasharray:6 5;opacity:.85}
+.hit{fill:none;stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:pointer}
+.card{position:absolute;z-index:1;width:200px;padding:12px 10px 10px;background:#f3eedf;color:#2a2620;border-radius:2px;
+box-shadow:2px 5px 9px rgba(0,0,0,.4);touch-action:none;cursor:grab;font-family:'Special Elite','Courier New',monospace}
+.card:active{cursor:grabbing}
+.nota{background:#ffe97a;font-family:'Caveat','Comic Sans MS',cursive;font-size:19px}
+.foto{background:#fdfdfb;padding:10px 10px 12px}
+.foto img{display:block;width:100%;max-height:220px;object-fit:cover;filter:grayscale(.35) contrast(1.05);pointer-events:none}
+.site{background:#dbe9f2;border-left:5px solid #2f6f9c}
+.email{background:#fffefa;border-top:5px solid #b5651d}
+.arquivo{background:#e4dfcf;border-bottom:5px solid #6b6b5a}
+.hd{font-size:11px;opacity:.65;margin-bottom:2px}
+.f{outline:none;min-height:1.3em;white-space:pre-wrap;word-break:break-word;font-size:13px;margin-top:5px;cursor:text}
+.nota .f{font-size:19px;line-height:1.15}
+.f:empty::before{content:attr(data-ph);opacity:.4}
+.f:focus{background:rgba(0,0,0,.07)}
+.f-s,.f-t,.f-name{font-weight:700}
+.pin{position:absolute;top:-9px;left:50%;margin-left:-9px;width:18px;height:18px;border-radius:50%;cursor:crosshair;
+background:radial-gradient(circle at 35% 30%,#ff9a9a,#c0151b 55%,#6e0a0e);box-shadow:1px 3px 3px rgba(0,0,0,.5)}
+.pin::after{content:"";position:absolute;inset:-12px}
+.del{position:absolute;top:2px;right:4px;border:0;background:none;color:inherit;opacity:.35;cursor:pointer;font-size:14px}
+.del:hover{opacity:1}
+.go{display:inline-block;margin-top:6px;font-size:12px;color:#1c5a85;cursor:pointer;text-decoration:underline}
+dialog{width:min(560px,92vw);background:var(--bar);color:var(--fg);border:1px solid var(--bd);border-radius:8px}
+dialog textarea{width:100%;height:240px;box-sizing:border-box;font:12px monospace;background:var(--btn);color:var(--fg);border:1px solid var(--bd)}
+dialog button{font:inherit;padding:5px 12px;margin:8px 6px 0 0;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="bar">
+<b>Quadro de Investigação</b>
+<button data-add="nota">Nota</button>
+<button id="bf">Foto</button>
+<button data-add="site">Site</button>
+<button data-add="email">E-mail</button>
+<button id="ba">Arquivo</button>
+<button id="cut" disabled>Cortar fio</button>
+<button id="io">Exportar / importar</button>
+<button id="clr">Limpar quadro</button>
+<span id="hint">Arraste o alfinete vermelho de um cartão até outro para ligá-los. Clique num fio para selecioná-lo e use “Cortar fio” ou Delete. Solte imagens e arquivos no quadro ou cole um link (Ctrl+V).</span>
+</div>
+<div id="wrap"><div id="board"><svg id="svg"></svg></div></div>
+<input id="pick" type="file" multiple hidden>
+<dialog id="dlg">
+<p>Copie o texto abaixo para guardar seu quadro, ou cole um quadro salvo e clique em Carregar.</p>
+<textarea id="ta" spellcheck="false"></textarea>
+<button id="imp">Carregar</button><button id="cl">Fechar</button>
+<span id="msg"></span>
+</dialog>
+<script>
+const $=s=>document.querySelector(s),board=$('#board'),svg=$('#svg'),wrap=$('#wrap'),KEY='quadro-investigacao-v1';
+let S={cards:[],links:[]},sel=null,tmp=null,z=1,timer,forceFile=false;
+const uid=()=>Math.random().toString(36).slice(2,9);
+const byId=id=>S.cards.find(c=>c.id===id);
+const T={
+ nota:{n:'Nota',f:[['b','Escreva sua nota…']]},
+ foto:{n:'Foto',f:[['cap','Legenda ou nome']]},
+ site:{n:'Site',f:[['t','Título do site'],['u','https://…']]},
+ email:{n:'E-mail',f:[['de','De: remetente'],['s','Assunto'],['b','Mensagem…']]},
+ arquivo:{n:'Arquivo',f:[['name','Nome do arquivo'],['size','Tamanho'],['note','Observações…']]}
+};
+function save(){clearTimeout(timer);timer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},300)}
+function mk(c){
+ const el=document.createElement('div');
+ el.className='card '+c.t;el.dataset.id=c.id;
+ el.style.cssText=`left:${c.x}px;top:${c.y}px;transform:rotate(${c.r}deg)`;
+ el.innerHTML='<div class="pin" title="Arraste para ligar"></div><button class="del" title="Remover cartão">✕</button><div class="hd"></div>'
+  +(c.t==='foto'?'<img draggable="false" alt="">':'')
+  +T[c.t].f.map(([k,p])=>`<div class="f f-${k}" contenteditable="plaintext-only" data-k="${k}"></div>`).join('')
+  +(c.t==='site'?'<a class="go">abrir site</a>':'');
+ el.querySelector('.hd').textContent=T[c.t].n;
+ if(c.t==='foto')el.querySelector('img').src=c.d.img||'';
+ T[c.t].f.forEach(([k,p])=>{const f=el.querySelector('.f-'+k);f.dataset.ph=p;f.textContent=c.d[k]||''});
+ board.appendChild(el);return el;
+}
+function add(t,d={},x,y){
+ const w=wrap;
+ const c={id:uid(),t,r:+(Math.random()*4-2).toFixed(1),d,
+  x:Math.max(10,Math.round(x??w.scrollLeft+w.clientWidth/2-100+Math.random()*80-40)),
+  y:Math.max(10,Math.round(y??w.scrollTop+w.clientHeight/2-90+Math.random()*80-40))};
+ S.cards.push(c);mk(c);draw();save();return c;
+}
+function pt(id){const c=byId(id),el=board.querySelector(`[data-id="${id}"]`);return[c.x+el.offsetWidth/2,c.y+1]}
+function path(a,b){const d=Math.hypot(b[0]-a[0],b[1]-a[1]),sag=Math.min(90,d*.18)+15;
+ return`M${a[0]} ${a[1]}Q${(a[0]+b[0])/2} ${(a[1]+b[1])/2+sag} ${b[0]} ${b[1]}`}
+function draw(){
+ let h='';
+ for(const l of S.links){if(!byId(l.a)||!byId(l.b))continue;const d=path(pt(l.a),pt(l.b));
+  h+=`<g data-l="${l.id}"><path class="hit" d="${d}"/><path class="str${sel===l.id?' sel':''}" d="${d}"/></g>`}
+ if(tmp)h+=`<path class="str tmp" d="${path(pt(tmp.a),[tmp.x,tmp.y])}"/>`;
+ svg.innerHTML=h;$('#cut').disabled=!sel;
+}
+function renderAll(){board.querySelectorAll('.card').forEach(e=>e.remove());S.cards.forEach(mk);sel=null;draw()}
+function rel(e){const b=board.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]}
+
+board.addEventListener('pointerdown',e=>{
+ if(e.target.closest('#svg'))return;
+ const el=e.target.closest('.card');
+ if(!el){if(sel){sel=null;draw()}return}
+ const c=byId(el.dataset.id);
+ if(e.target.closest('.pin')){
+  e.preventDefault();const pin=e.target.closest('.pin');pin.setPointerCapture(e.pointerId);
+  tmp={a:c.id,x:0,y:0};
+  const mv=ev=>{[tmp.x,tmp.y]=rel(ev);draw()};
+  const up=ev=>{pin.removeEventListener('pointermove',mv);pin.removeEventListener('pointerup',up);
+   const t=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.card');
+   if(t&&t.dataset.id!==c.id&&!S.links.some(l=>(l.a===c.id&&l.b===t.dataset.id)||(l.b===c.id&&l.a===t.dataset.id)))
+    S.links.push({id:uid(),a:c.id,b:t.dataset.id});
+   tmp=null;draw();save()};
+  pin.addEventListener('pointermove',mv);pin.addEventListener('pointerup',up);mv(e);return;
+ }
+ if(e.target.closest('.f,.del,.go'))return;
+ el.style.zIndex=++z;el.setPointerCapture(e.pointerId);
+ const [px,py]=rel(e),ox=px-c.x,oy=py-c.y;
+ const mv=ev=>{const [x,y]=rel(ev);c.x=Math.max(0,x-ox);c.y=Math.max(0,y-oy);el.style.left=c.x+'px';el.style.top=c.y+'px';draw()};
+ const up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);save()};
+ el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);
+});
+board.addEventListener('click',e=>{
+ const g=e.target.closest('#svg g');
+ if(g){sel=g.dataset.l;draw();return}
+ const el=e.target.closest('.card');if(!el)return;
+ const c=byId(el.dataset.id);
+ if(e.target.closest('.del')){
+  S.cards=S.cards.filter(x=>x!==c);S.links=S.links.filter(l=>l.a!==c.id&&l.b!==c.id);el.remove();draw();save();
+ }else if(e.target.closest('.go')){
+  let u=(c.d.u||'').trim();if(!u)return;if(!/^https?:\/\//i.test(u))u='https://'+u;
+  window.open(u,'_blank','noopener');
+ }
+});
+board.addEventListener('input',e=>{
+ const f=e.target.closest('.f');if(!f)return;
+ byId(f.closest('.card').dataset.id).d[f.dataset.k]=f.innerText;save();
+});
+function cut(){if(!sel)return;S.links=S.links.filter(l=>l.id!==sel);sel=null;draw();save()}
+$('#cut').onclick=cut;
+document.addEventListener('keydown',e=>{
+ if((e.key==='Delete'||e.key==='Backspace')&&sel&&!e.target.closest('[contenteditable],textarea,input')){e.preventDefault();cut()}
+});
+
+// imagens e arquivos
+const fmt=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';
+const shrink=f=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>{const i=new Image();i.onload=()=>{
+ const k=Math.min(1,480/Math.max(i.width,i.height)),c=document.createElement('canvas');
+ c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);
+ r(c.toDataURL('image/jpeg',.8))};i.src=fr.result};fr.readAsDataURL(f)});
+async function addFile(f,x,y,asFile){
+ if(f.type.startsWith('image/')&&!asFile)add('foto',{img:await shrink(f),cap:f.name.replace(/\.[^.]+$/,'')},x,y);
+ else add('arquivo',{name:f.name,size:fmt(f.size),note:''},x,y);
+}
+const pick=$('#pick');
+$('#bf').onclick=()=>{forceFile=false;pick.accept='image/*';pick.click()};
+$('#ba').onclick=()=>{forceFile=true;pick.accept='';pick.click()};
+pick.onchange=async()=>{for(const f of pick.files)await addFile(f,undefined,undefined,forceFile);pick.value=''};
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>add(b.dataset.add));
+wrap.addEventListener('dragover',e=>e.preventDefault());
+wrap.addEventListener('drop',async e=>{
+ e.preventDefault();const [x,y]=rel(e);let i=0;
+ for(const f of e.dataTransfer.files)await addFile(f,x-100+i*30,y-60+i++*30);
+ const u=e.dataTransfer.getData('text/uri-list');
+ if(!e.dataTransfer.files.length&&/^https?:\/\//i.test(u))add('site',{u:u.split('\n')[0],t:''},x-100,y-60);
+});
+document.addEventListener('paste',async e=>{
+ if(e.target.closest('[contenteditable],textarea,input'))return;
+ for(const f of e.clipboardData.files)await addFile(f);
+ const t=(e.clipboardData.getData('text')||'').trim();
+ if(!e.clipboardData.files.length&&/^https?:\/\/\S+$/i.test(t))add('site',{u:t,t:''});
+});
+
+// exportar, importar, limpar
+const dlg=$('#dlg');
+$('#io').onclick=()=>{$('#ta').value=JSON.stringify(S);$('#msg').textContent='';dlg.showModal()};
+$('#cl').onclick=()=>dlg.close();
+$('#imp').onclick=()=>{
+ try{const o=JSON.parse($('#ta').value);if(!Array.isArray(o.cards)||!Array.isArray(o.links))throw 0;
+  S={cards:o.cards,links:o.links};renderAll();save();dlg.close()}
+ catch(e){$('#msg').textContent='Texto inválido: cole o conteúdo exportado inteiro.'}
+};
+let armed;
+$('#clr').onclick=function(){
+ if(!armed){armed=setTimeout(()=>{armed=0;this.textContent='Limpar quadro'},3000);this.textContent='Clique de novo para confirmar';return}
+ clearTimeout(armed);armed=0;this.textContent='Limpar quadro';S={cards:[],links:[]};renderAll();save();
+};
+
+// início
+try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&Array.isArray(o.cards)&&Array.isArray(o.links))S=o}catch(e){}
+if(S.cards.length)renderAll();
+else{add('nota',{b:'Caso nº 001\nComece por aqui: crie cartões na barra acima e ligue-os com os alfinetes.'},120,120);}
+</script>
+</body>
+</html>

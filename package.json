@@ -1,0 +1,140 @@
+{
+  "name": "furana",
+  "version": "0.5.0",
+  "private": true,
+  "description": "Furana assistente de voz para desktop, sobre o OpenCode",
+  "scripts": {
+    "start": "electron .",
+    "server": "node server.js",
+    "test": "node --test core/tests/*.test.js",
+    "dist": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux AppImage",
+    "dist:deb": "electron-builder --linux deb",
+    "dist:rpm": "electron-builder --linux rpm"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "author": {
+    "name": "Furana",
+    "email": "contato@furana.app"
+  },
+  "homepage": "https://furana.app",
+  "main": "main.js",
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "asar": false,
+    "appId": "com.furana.assistente",
+    "productName": "Furana",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "server.js",
+      "provedores-externos.js",
+      "globe-server.mjs",
+      "achar-opencode.js",
+      "obsidian.js",
+      "xi-teste.js",
+      "discord.js",
+      "pc.js",
+      "persona.md",
+      "core/**/*",
+      "tools/openwakeword_bridge.py",
+      "tools/baixar-skills.js",
+      "opencode.json",
+      ".env.example",
+      "public/**/*",
+      "skills/**/*",
+      "globe/**/*",
+      "gods-eye-view/server/**/*",
+      "gods-eye-view/package.json",
+      "gods-eye-view/src/**/*",
+      "!gods-eye-view/src/**/*.test.*",
+      "!gods-eye-view/src/**/*.spec.*",
+      "gods-eye-view/build/**/*",
+      "gods-eye-view/config/**/*",
+      "gods-eye-view/scripts/**/*",
+      "gods-eye-view/public/quebec-cameras.json",
+      "tor/**/*",
+      "build/icon.png",
+      "package.json",
+      "resenhadev"
+    ],
+    "extraResources": [
+      {
+        "from": ".env",
+        "to": ".env"
+      },
+      {
+        "from": ".env.example",
+        "to": ".env.example"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "shortcutName": "Furana",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "A Furana precisa do microfone para ouvir voce.",
+        "NSCameraUsageDescription": "Usado quando voce liga a camera da Furana."
+      }
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb",
+        "rpm"
+      ],
+      "category": "Utility",
+      "icon": "build/icon.png",
+      "desktop": {
+        "Name": "Furana",
+        "Comment": "Assistente de voz com IA",
+        "Categories": "Utility;",
+        "StartupWMClass": "furana"
+      },
+      "synopsis": "Assistente de voz com IA para desktop"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "resenhadev123321",
+      "repo": "furana",
+      "releaseType": "release"
+    }
+  },
+  "dependencies": {
+    "@meri-imperiumi/eccodes-wasm": "2.48.2",
+    "@nut-tree-fork/nut-js": "^4.2.6",
+    "discord.js": "^14.16.3",
+    "electron-updater": "^6.8.11",
+    "face-api.js": "^0.22.2",
+    "fzstd": "0.1.1",
+    "h3-js": "4.4.0",
+    "hyparquet": "1.31.2",
+    "imap": "^0.8.19",
+    "mailparser": "^3.15.0",
+    "nodemailer": "^10.6.1",
+    "pbf": "5.1.2",
+    "satellite.js": "6.0.2",
+    "undici": "^8.14.0"
+  }
+}

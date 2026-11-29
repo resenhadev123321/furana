@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A evolução humana em 200 anos — mapa mental</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0e13;
+    --bg2:#0d131a;
+    --card:#111a23;
+    --card2:#0e161e;
+    --line:#24323f;
+    --ink:#e8eef4;
+    --mute:#9fb0c0;
+    --gold:#e0a45c;
+    --teal:#5fd0c4;
+    --violet:#a48cf0;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 600px at 50% -10%, #14212c 0%, transparent 60%),
+      radial-gradient(800px 500px at 100% 100%, #121b24 0%, transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Inter",-apple-system,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    line-height:1.55;
+  }
+  .wrap{max-width:1240px;margin:0 auto;padding:56px 22px 90px}
+
+  /* ---------- cabeçalho ---------- */
+  header{max-width:820px;margin:0 auto 54px;text-align:center}
+  .tag{
+    display:inline-block;font-size:11px;letter-spacing:.22em;text-transform:uppercase;
+    color:var(--gold);border:1px solid #3a2c1c;background:#1a140d;
+    padding:7px 14px;border-radius:999px;margin-bottom:22px
+  }
+  h1{
+    font-family:"Fraunces",Georgia,serif;font-weight:600;
+    font-size:clamp(34px,5vw,58px);line-height:1.06;margin:0 0 18px;letter-spacing:-.02em
+  }
+  h1 em{font-style:italic;color:var(--gold)}
+  .lead{color:var(--mute);font-size:17px;max-width:660px;margin:0 auto}
+  .lead strong{color:#dfe8f0;font-weight:500}
+  .thesis{
+    margin:34px auto 0;max-width:720px;text-align:left;
+    border-left:2px solid var(--teal);padding:16px 22px;
+    background:linear-gradient(90deg,rgba(95,208,196,.07),transparent 85%);
+    border-radius:0 12px 12px 0;color:#c6d3de;font-size:15.5px
+  }
+  .thesis b{color:var(--teal);font-weight:600}
+
+  /* ---------- espinha do mapa ---------- */
+  .map{position:relative;margin-top:54px}
+  .map::before{
+    content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;
+    background:linear-gradient(180deg,transparent 0%, var(--line) 4%, var(--line) 96%, transparent 100%);
+  }
+  .era{position:relative;z-index:3;text-align:center;margin:46px 0 42px}
+  .era:first-child{margin-top:0}
+  .era span{
+    display:inline-block;background:var(--bg2);border:1px solid var(--line);
+    color:var(--mute);font-size:11px;letter-spacing:.2em;text-transform:uppercase;
+    padding:8px 18px;border-radius:999px
+  }
+  .era span b{color:var(--ink);font-weight:600;letter-spacing:.08em}
+
+  .node{position:relative;width:calc(50% - 46px);margin-bottom:44px}
+  .node.left{margin-right:auto}
+  .node.right{margin-left:auto}
+  .node::after{
+    content:"";position:absolute;top:54px;height:2px;width:46px;
+    background:linear-gradient(90deg,var(--line),transparent);
+  }
+  .node.left::after{right:-46px;background:linear-gradient(270deg,var(--line),transparent)}
+  .node.right::after{left:-46px}
+  .dot{
+    position:absolute;top:49px;width:12px;height:12px;border-radius:50%;
+    background:var(--bg);border:2px solid var(--gold);z-index:4;
+    box-shadow:0 0 0 4px rgba(224,164,92,.09)
+  }
+  .node.left .dot{right:-52px}
+  .node.right .dot{left:-52px}
+
+  .card{
+    background:linear-gradient(180deg,var(--card),var(--card2));
+    border:1px solid var(--line);border-radius:18px;overflow:hidden;
+    transition:transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+    box-shadow:0 12px 30px -22px #000
+  }
+  .card:hover{transform:translateY(-3px);border-color:#3a4f63;box-shadow:0 22px 44px -26px #000}
+  .shot{position:relative;display:block;background:#070b0f}
+  .shot img{display:block;width:100%;height:196px;object-fit:cover;filter:saturate(.82) contrast(1.04) brightness(.94)}
+  .shot::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(10,14,19,.92) 100%)}
+  .num{
+    position:absolute;left:16px;bottom:12px;z-index:2;
+    font-family:"Fraunces",Georgia,serif;font-size:13px;letter-spacing:.14em;color:var(--gold)
+  }
+  .body{padding:20px 22px 22px}
+  .kicker{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);margin-bottom:8px}
+  h3{font-family:"Fraunces",Georgia,serif;font-size:23px;line-height:1.18;margin:0 0 10px;font-weight:600}
+  p{margin:0;color:var(--mute);font-size:14.5px}
+  p b{color:#dbe5ee;font-weight:500}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}
+  .chips span{
+    font-size:11.5px;color:#cbd8e4;background:#0d1720;border:1px solid #263544;
+    padding:5px 10px;border-radius:999px;white-space:nowrap
+  }
+  .credit{margin-top:12px;font-size:10.5px;color:#5d6d7c;letter-spacing:.03em}
+
+  /* ---------- fechamento ---------- */
+  .balance{max-width:900px;margin:20px auto 0;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:linear-gradient(180deg,#111a23,#0b1218)}
+  .balance h2{font-family:"Fraunces",Georgia,serif;font-size:26px;margin:0;padding:24px 24px 4px;font-weight:600}
+  .balance .sub{padding:0 24px 18px;color:var(--mute);font-size:14px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:11px 24px;border-top:1px solid #1c2733}
+  th{color:#7f8fa0;font-weight:500;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+  td:first-child{color:#c9d6e2}
+  td.v{color:var(--ink);font-variant-numeric:tabular-nums}
+  td.now{color:var(--gold);font-weight:600}
+  footer{max-width:900px;margin:40px auto 0;color:#61717f;font-size:12px;line-height:1.7;text-align:center}
+  footer a{color:#7f929f}
+
+  @media (max-width:820px){
+    .map::before{left:18px;margin-left:0}
+    .node,.node.left,.node.right{width:calc(100% - 42px);margin-left:42px;margin-right:0}
+    .node::after,.node.left::after,.node.right::after{
+      left:-24px;right:auto;width:24px;top:34px;
+      background:linear-gradient(270deg,var(--line),transparent)
+    }
+    .dot,.node.left .dot,.node.right .dot{left:-30px;right:auto;top:29px}
+    .era{text-align:left;padding-left:42px}
+    .shot img{height:180px}
+    header{margin-bottom:40px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="tag">Mapa mental · 1826 — 2026</div>
+  <h1>A evolução humana em<br><em>duzentos anos</em></h1>
+  <p class="lead">Doze ramos para entender o que mudou de fato na vida humana desde 1826 — e como cada mudança puxou a seguinte.</p>
+  <div class="thesis">
+    <b>Antes de tudo:</b> biologicamente, quase nada mudou. O corpo, o cérebro e os genes de 2026 são praticamente os mesmos de 1826.
+    A evolução desses dois séculos foi <b>cultural e material</b>: energia, informação, saúde e instituições. É isso que este mapa percorre.
+  </div>
+</header>
+
+<div class="map">
+
+  <div class="era"><span><b>1826 — 1880</b> &nbsp;·&nbsp; vapor, carvão e a primeira aceleração</span></div>
+
+  <section class="node left">
+    <div class="dot"></div>
+    <div class="card">
+      <div class="shot">
+        <img loading="lazy" alt="Gráfico do crescimento da população mundial de 1700 a 2100" src="https://commons.wikimedia.org/wiki/Special:FilePath/World%20Population%20Growth%201700-2100.png?width=900">
+        <div class="num">01</div>
+      </div>
+      <div class="body">
+        <div class="kicker">Demografia</div>
+        <h3>Nunca fomos tantos</h3>
+        <p>Éramos cerca de <b>1 bilhão</b> de pessoas em 1826; hoje passamos de <b>8,2 bilhões</b>. O salto veio com saneamento, vacinas e a Revolução Verde no campo — e a curva só começou a desacelerar nas últimas décadas.</p>
+        <div class="chips"><span>1,0 bi → 8,2 bi</span><span>fecundidade 5,5 → 2,2</span><span>pobreza extrema 76% → 9%</span></div>
+        <div class="credit">imagem: Wikimedia Commons</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="node right">
+    <div class="dot"></div>
+    <div class="card">
+      <div class="shot">
+        <img loading="lazy" alt="Cartaz histórico de campanha de vacinação contra a varíola" src="https://commons.wikimedia.org/wiki/Special:FilePath/Poster%20for%20vaccination%20against%20smallpox.jpg?width=900">
+        <div class="num">02</div>
+      </div>
+      <div class="body">
+        <div class="kicker">Saúde</div>
+        <h3>A vida ficou mais longa</h3>
+        <p>A expectativa de vida global saiu de <b>cerca de 30 anos</b> para mais de 70. Vacinas, antibióticos, água tratada e parto assistido derrubaram a mortalidade infantil de quase metade das crianças para menos de 4%.</p>
+        <div class="chips"><span>30 → 73 anos</span><span>varíola erradicada em 1980</span><span>penicilina: 1928</span></div>
+        <div class="credit">imagem: Wikimedia Commons</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="node left">
+    <div class="dot"></div>
+    <div class="card">
+      <div class="shot">
+        <img loading="lazy" alt="Pintura Coalbrookdale by Night, fornos de ferro na Revolução Industrial" src="https://commons.wikimedia.org/wiki/Special:FilePath/Philipp%20Jakob%20Loutherbourg%20d.%20J.%20-%20Coalbrookdale%20by%20Night%20-%20WGA13730.jpg?width=900">
+        <div class="num">03</div>
+      </div>
+      <div class="body">
+        <div class="kicker">Energia</div>
+        <h3>A força que move tudo</h3>
+        <p>Carvão e vapor deram lugar ao petróleo, à eletricidade e, depois, ao átomo e ao sol. O consumo por pessoa <b>triplicou</b>: cada habitante do planeta comanda hoje uma quantidade de energia impensável para um camponês de 1826.</p>
+        <div class="chips"><span>1882: 1ª usina elétrica</span><span>1954: nuclear</span><span>2024: solar mais barata</span></div>
+        <div class="credit">imagem: Wikimedia Commons</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="node right">
+    <div class="dot"></div>
+    <div class="card">
+      <div class="shot">
+        <img loading="lazy" alt="Fotografia de Jacob Riis mostrando cortiço superlotado em Nova York" src="https://commons.wikimedia.org/wiki/Special:FilePath/Jacob%20Riis%2C%20Lodgers%20in%20a%20Crowded%20Bayard%20Street%20Tenement.jpg?width=900">
+        <div class="num">04</div>
+      </div>
+      <div class="body">
+        <div class="kicker">Cidade e trabalho</div>
+        <h3>Do campo para a fábrica</h3>
+        <p>Em 1800, menos de 10% da humanidade vivia em cidades; hoje é mais da metade. A fábrica criou o relógio de ponto e a classe operária, depois o escritório — e agora o trabalho remoto.</p>
+        <div class="chips"><span>7% → 57% urbanos</span><span>jornada 16h → 8h</span><span>classe média global</span></div>
+        <div class="credit">imagem: Jacob Riis, Wikimedia Commons</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="era"><span><b>1880 — 1945</b> &nbsp;·&nbsp; eletricidade, aço e velocidade</span></div>
+
+  <section class="node left">
+    <div class="dot"></div>
+    <div class="card">
+      <div class="shot">
+        <img loading="lazy" alt="Fotografia do primeiro voo dos irmãos Wright em 1903" src="https://commons.wikimedia.org/wiki/Special:FilePath/First%20flight2.jpg?width=900">
+        <div class="num">05</div>
+      </div>
+      <div class="body">
+        <div class="kicker">Transporte</div>
+        <h3>O mundo encolheu</h3>
+        <p>Ferrovia, automóvel e avião comprimiram distâncias. Cruzar o Atlântico levava semanas em 1826; com o jato comercial, passou a levar horas. O contêiner, em 1956, refez o comércio mundial.</p>
+        <div class="chips"><span>1903: 1º voo</span><span>1956: contêiner</span><span>1969: Boeing 747</span></div>
+        <div class="credit">imagem: Wikimedia Commons</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="node right">
+    <div class="dot"></div>
+    <div class="card">
+      <div class="shot">
+        <img loading="lazy" alt="Instrumento de telégrafo elétrico do século XIX" src="https://commons.wikimedia.org/wiki/Special:FilePath/Cooke%20and%20Wheatstone%20electric%20telegraph.jpg?width=900">
+        <div class="num">06</div>
+      </div>
+      <div class="body">
+        <div class="kicker">Comunicação</div>
+        <h3>A notícia ficou instantânea</h3>
+        <p>O telégrafo descolou a informação do cavalo; vieram o telefone, o rádio e a TV. Em 1969, o planeta inteiro assistiu ao mesmo evento ao vivo — o primeiro passo na Lua.</p>
+        <div class="chips"><span>1837: telégrafo</span><span>1876: telefone</span><span>1920: rádio</span></div>
+        <div class="credit">imagem: Wikimedia Commons</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="node left">
+    <div class="dot"></div>
+    <div class="card">
+      <div class="shot">
+        <img loading="lazy" alt="Mulheres operando o computador ENIAC em 1946" src="https://commons.wikimedia.org/wiki/Special:FilePath/Classic%20shot%20of%20the%20ENIAC.jpg?width=900">
+        <div class="num">07</div>
+      </div>
+      <div class="body">
+        <div class="kicker">Computação</div>
+        <h3>Máquinas que calculam</h3>
+        <p>O ENIAC, de 1946, ocupava uma sala inteira e fazia o que hoje um relógio de pulso faz melhor. A lei de Moore levou o computador da universidade para o bolso — e, nos anos 2020, para dentro de modelos de linguagem.</p>
+        <div class="chips"><span>1946: ENIAC</span><span>1977: PC</span><span>2022: IA generativa</span></div>
+        <div class="credit">imagem: Exército dos EUA, Wikimedia Commons</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="era"><span><b>1945 — 1990</b> &nbsp;·&nbsp; a era das massas</span></div>
+
+  <section class="node right">
+    <div class="dot"></div>
+    <div class="card">
+      <div class="shot">
+        <img loading="lazy" alt="Replica do modelo de dupla hélice do DNA" src="https://commons.wikimedia.org/wiki/Special:FilePath/20251019%20Replica%20DNA%20double%20helix%20model%20Berlin%2001.jpg?width=900">
+        <div class="num">08</div>
+      </div>
+      <div class="body">
+        <div class="kicker">Ciência</div>
+        <h3>Ler o código da vida</h3>
+        <p>Darwin explicou a origem das espécies em 1859; em 1953 veio a dupla hélice, em 2003 o genoma humano completo e, em 2012, o CRISPR. A biologia virou engenharia — e as vacinas de mRNA provaram isso em tempo recorde.</p>
+        <div class="chips"><span>1859: Darwin</span><span>1953: DNA</span><span>2003: genoma</span><span>2012: CRISPR</span></div>
+        <div class="credit">imagem: Wikimedia Commons</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="node left">
+    <div class="dot"></div>
+    <div class="card">
+      <div class="shot">
+        <img loading="lazy" alt="Programa oficial da passeata pelo sufrágio feminino de 1913" src="https://commons.wikimedia.org/wiki/Special:FilePath/Official%20Program%20Woman%20Suffrage%20Procession%20-%20March%203%2C%201913.jpg?width=900">
+        <div class="num">09</div>
+      </div>
+      <div class="body">
+        <div class="kicker">Direitos</div>
+        <h3>Cidadania em expansão</h3>
+        <p>Abolição, sufrágio feminino e a Declaração Universal de 1948 ampliaram quem é "cidadão". Não foi linha reta: cada avanço teve retrocessos — e a disputa segue em pautas como igualdade racial e de gênero.</p>
+        <div class="chips"><span>1888: abolição no Brasil</span><span>1932: voto feminino</span><span>1948: DUDH</span></div>
+        <div class="credit">imagem: Biblioteca do Congresso, Wikimedia Commons</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="node right">
+    <div class="dot"></div>
+    <div class="card">
+      <div class="shot">
+        <img loading="lazy" alt="Navio porta-contêineres em porto comercial" src="https://commons.wikimedia.org/wiki/Special:FilePath/MAERSK%20HANOI%20Container%20Ship%20(Port%20Koper%20SIKOP%2C%202023).jpg?width=900">
+        <div class="num">10</div>
+      </div>
+      <div class="body">
+        <div class="kicker">Globalização</div>
+        <h3>Uma só cadeia produtiva</h3>
+        <p>Comércio, contêineres e acordos internacionais costuraram as economias. O resultado: um celular desenhado na Califórnia, montado na Ásia e vendido no mundo inteiro — e uma dependência mútua que também transmite crises.</p>
+        <div class="chips"><span>exportações ≈ 30% do PIB</span><span>cadeias globais</span><span>1989: queda do Muro</span></div>
+        <div class="credit">imagem: Wikimedia Commons</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="era"><span><b>1990 — 2026</b> &nbsp;·&nbsp; bits, redes e a conta ambiental</span></div>
+
+  <section class="node left">
+    <div class="dot"></div>
+    <div class="card">
+      <div class="shot">
+        <img loading="lazy" alt="Primeiro iPhone apresentado em 2007" src="https://commons.wikimedia.org/wiki/Special:FilePath/First%20iPhone%20Macworld%202007%20DSCF1286.agr.jpg?width=900">
+        <div class="num">11</div>
+      </div>
+      <div class="body">
+        <div class="kicker">Internet e celular</div>
+        <h3>Tudo conectado</h3>
+        <p>Quatro computadores ligados em 1969 viraram uma rede de bilhões de dispositivos. A web, de 1991, e o smartphone, de 2007, colocaram o conhecimento humano — e a distração — na palma da mão.</p>
+        <div class="chips"><span>1969: ARPANET</span><span>1991: web</span><span>2007: iPhone</span><span>5,6 bi online</span></div>
+        <div class="credit">imagem: Wikimedia Commons</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="node right">
+    <div class="dot"></div>
+    <div class="card">
+      <div class="shot">
+        <img loading="lazy" alt="Curva de Keeling mostrando a concentração de CO2 na atmosfera" src="https://commons.wikimedia.org/wiki/Special:FilePath/Keeling%20Curve%20full%20record.png?width=900">
+        <div class="num">12</div>
+      </div>
+      <div class="body">
+        <div class="kicker">Clima</div>
+        <h3>A conta do progresso</h3>
+        <p>O CO₂ na atmosfera passou de cerca de <b>285 ppm</b>, em 1826, para mais de <b>425 ppm</b> hoje, e o planeta já aqueceu cerca de 1,4 °C. A mesma energia que nos trouxe até aqui virou o maior problema a resolver.</p>
+        <div class="chips"><span>285 → 425 ppm</span><span>+1,4 °C</span><span>2024: ano mais quente</span></div>
+        <div class="credit">imagem: NOAA / Scripps, Wikimedia Commons</div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<section class="balance">
+  <h2>O balanço em números</h2>
+  <p class="sub">Duas fotografias do mesmo planeta, separadas por duzentos anos.</p>
+  <table>
+    <thead><tr><th>Indicador</th><th>1826</th><th>2026</th></tr></thead>
+    <tbody>
+      <tr><td>População mundial</td><td class="v">≈ 1 bilhão</td><td class="v now">≈ 8,2 bilhões</td></tr>
+      <tr><td>Expectativa de vida</td><td class="v">≈ 30 anos</td><td class="v now">≈ 73 anos</td></tr>
+      <tr><td>Mortalidade até os 5 anos</td><td class="v">≈ 43%</td><td class="v now">≈ 4%</td></tr>
+      <tr><td>Alfabetização</td><td class="v">≈ 12%</td><td class="v now">≈ 87%</td></tr>
+      <tr><td>População urbana</td><td class="v">≈ 7%</td><td class="v now">≈ 57%</td></tr>
+      <tr><td>Pobreza extrema</td><td class="v">≈ 76%</td><td class="v now">≈ 9%</td></tr>
+      <tr><td>CO₂ atmosférico</td><td class="v">≈ 285 ppm</td><td class="v now">&gt; 425 ppm</td></tr>
+      <tr><td>Energia por pessoa</td><td class="v">1×</td><td class="v now">≈ 3×</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<footer>
+  Fontes das séries: Our World in Data, ONU (WPP 2024), Banco Mundial, NOAA/Scripps (curva de Keeling), IPCC.<br>
+  Imagens: Wikimedia Commons (domínio público ou licenças livres). Mapa montado por Furana · 25/11/2026.
+</footer>
+
+</div>
+</body>
+</html>

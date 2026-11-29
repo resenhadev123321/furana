@@ -1,0 +1,247 @@
+// Furana — app de desktop (Electron). Abre a interface numa janela própria; a ponte (server.js) roda dentro do app.
+const { app, BrowserWindow, Menu, shell, session, desktopCapturer, dialog, systemPreferences, clipboard } = require('electron');
+const path = require('path'), fs = require('fs'), net = require('net');
+const { autoUpdater } = require('electron-updater');
+const tor = require('./tor');
+
+const PORT = +process.env.FURANA_PORT || 3741; // porta fixa: o navegador interno guarda as preferências por endereço
+const ORIGEM = `http://127.0.0.1:${PORT}`;
+let win = null, ponte = null, pastaConfig = __dirname;
+
+// Registro de inicialização (userData/furana-app.log): se o app não abrir, o motivo fica aqui.
+const arqLog = () => path.join(app.getPath('userData'), 'furana-app.log');
+const reg = (...a) => { try { fs.mkdirSync(path.dirname(arqLog()), { recursive: true }); fs.appendFileSync(arqLog(), `${new Date().toISOString()} ${a.map(x => x?.stack || x).join(' ')}\n`); } catch {} };
+const falha = (titulo, e) => { reg(titulo, e); try { dialog.showErrorBox('Furana', `${titulo}\n\n${e?.message || e}\n\nDetalhes em:\n${arqLog()}`); } catch {} };
+process.on('uncaughtException', e => falha('Erro inesperado no app.', e));
+process.on('unhandledRejection', e => reg('Promessa rejeitada (ignorada):', e));
+let abrirLink = null; // abre links no navegador (definido na inicialização)
+
+// A ponte escuta em 0.0.0.0 (o celular precisa alcançá-la). No Windows, tentar "bindar" 127.0.0.1:PORTA
+// dá certo mesmo com 0.0.0.0:PORTA ocupada — por isso o teste é de conexão, não de bind.
+const portaEmUso = p => new Promise(ok => {
+  const s = net.connect(p, '127.0.0.1');
+  const fim = v => { try { s.destroy(); } catch {} ok(v); };
+  s.setTimeout(500);
+  s.once('connect', () => fim(true));
+  s.once('error', () => fim(false));
+  s.once('timeout', () => fim(false));
+});
+const esperarPorta = async () => {
+  for (let i = 0; i < 80; i++) { if (await portaEmUso(PORT)) return true; await new Promise(r => setTimeout(r, 250)); }
+  return false;
+};
+
+// Instalado: configurações, dados e a pasta de trabalho do OpenCode ficam na pasta do usuário (o app em si é somente leitura).
+// Em desenvolvimento (npm start): usa a própria pasta do projeto, como o "node server.js".
+function preparar() {
+  process.env.FURANA_PORT = String(PORT);
+  if (!app.isPackaged) return;
+  const base = app.getPath('userData'), work = path.join(base, 'workspace'), marca = path.join(work, '.versao');
+  fs.mkdirSync(work, { recursive: true });
+  const novaVersao = !fs.existsSync(marca) || fs.readFileSync(marca, 'utf8') !== app.getVersion();
+  if (novaVersao || !fs.existsSync(path.join(work, 'persona.md'))) fs.copyFileSync(path.join(__dirname, 'persona.md'), path.join(work, 'persona.md'));
+  if (!fs.existsSync(path.join(work, 'opencode.json'))) fs.copyFileSync(path.join(__dirname, 'opencode.json'), path.join(work, 'opencode.json')); // você pode editar (GitHub, etc.)
+  fs.writeFileSync(marca, app.getVersion());
+  const env = path.join(base, '.env'), semente = path.join(process.resourcesPath, '.env');
+  if (!fs.existsSync(env)) fs.copyFileSync(fs.existsSync(semente) ? semente : path.join(__dirname, '.env.example'), env);
+  process.env.FURANA_ENV_DIR ||= base;
+  process.env.FURANA_DIR ||= work;
+  process.env.FURANA_DATA ||= path.join(base, 'dados', 'furana.json');
+  pastaConfig = base;
+}
+
+// Relatório do que está (ou não) funcionando: copia para a área de transferência e salva em userData/diagnostico-app.txt
+async function diagnostico() {
+  let texto;
+  try { texto = (await (await fetch(`${ORIGEM}/api/diagnostico`, { signal: AbortSignal.timeout(180000) })).json()).texto; }
+  catch (e) { texto = `A ponte local da Furana não respondeu (${e.message}).\nÉ por isso que nada funciona: veja ${arqLog()}.`; }
+  try { clipboard.writeText(texto); fs.writeFileSync(path.join(app.getPath('userData'), 'diagnostico-app.txt'), texto); } catch {}
+  reg('Diagnóstico gerado.\n' + texto);
+  await dialog.showMessageBox(win || undefined, { type: 'info', title: 'Furana — diagnóstico', message: 'Relatório copiado. Cole na conversa com quem está te ajudando (Ctrl+V).', detail: texto.slice(0, 3000) });
+}
+
+// Grava/atualiza uma linha CHAVE=valor no .env (sem mexer nas outras linhas)
+function salvarEnv(chave, valor) {
+  const f = path.join(process.env.FURANA_ENV_DIR || __dirname, '.env');
+  let t = ''; try { t = fs.readFileSync(f, 'utf8'); } catch {}
+  const linha = `${chave}=${valor}`, re = new RegExp(`^\\s*${chave}\\s*=.*$`, 'm');
+  t = re.test(t) ? t.replace(re, () => linha) : t + (t && !t.endsWith('\n') ? '\n' : '') + linha + '\n';
+  fs.writeFileSync(f, t);
+}
+// O usuário aponta o programa do OpenCode. Se escolher o app de janela (OpenCode.exe), usamos o "opencode-cli" que fica ao lado dele.
+async function localizarOpenCode() {
+  const win32 = process.platform === 'win32';
+  const r = await dialog.showOpenDialog(win || undefined, {
+    title: win32 ? 'Localize o programa do OpenCode (opencode.exe, opencode-cli.exe ou opencode.cmd)' : 'Localize o executável do OpenCode (opencode ou opencode-cli)',
+    properties: ['openFile'],
+    filters: win32 ? [{ name: 'Programa', extensions: ['exe', 'cmd', 'bat'] }, { name: 'Todos', extensions: ['*'] }] : [{ name: 'Executável', extensions: ['*'] }]
+  });
+  if (r.canceled || !r.filePaths[0]) return;
+  let f = r.filePaths[0];
+  const dir = path.dirname(f);
+  for (const sub of ['.', 'resources']) for (const n of ['opencode-cli.exe', 'opencode-cli']) { const c = path.join(dir, sub, n); if (fs.existsSync(c)) { f = c; break; } }
+  salvarEnv('OPENCODE_BIN', f); process.env.OPENCODE_BIN = f; reg('OpenCode localizado manualmente:', f);
+  const ok = await ponte?.garantir();
+  const est = ponte?.estadoOpenCode() || {};
+  dialog.showMessageBox(win || undefined, ok ? { type: 'info', title: 'Furana', message: 'Pronto! O OpenCode foi encontrado e iniciado.', detail: f }
+    : { type: 'warning', title: 'Furana', message: 'Salvei o caminho, mas o OpenCode não iniciou.', detail: est.falha || 'Veja o arquivo opencode.log na pasta de dados.' });
+}
+
+// Escolher manualmente o cofre do Obsidian (a Furana já tenta achar sozinha; isto é para quando ele não é encontrado ou você tem vários)
+async function escolherCofre() {  const r = await dialog.showOpenDialog(win || undefined, { title: 'Escolha a pasta do seu cofre do Obsidian', properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return;
+  const f = r.filePaths[0];
+  salvarEnv('OBSIDIAN_VAULT', f); process.env.OBSIDIAN_VAULT = f; reg('Cofre do Obsidian escolhido:', f);
+  const ok = ponte?.obsidianReconectar(), est = ponte?.obsidianEstado() || {};
+  dialog.showMessageBox(win || undefined, ok ? { type: 'info', title: 'Furana', message: 'Obsidian conectado!', detail: `${f}\nAs notas, tarefas e a agenda da Furana ficam na pasta "${est.pasta}" dentro do cofre.` }
+    : { type: 'warning', title: 'Furana', message: 'Não consegui conectar a essa pasta.', detail: est.erro || 'Confira se a pasta existe e se você pode escrever nela.' });
+}
+
+function permissoes() {
+  const ses = session.defaultSession, ok = new Set(['media', 'notifications', 'fullscreen', 'display-capture', 'clipboard-sanitized-write']);
+  const meu = u => String(u || '').startsWith(ORIGEM);
+  ses.setPermissionRequestHandler((wc, perm, cb, det) => cb(ok.has(perm) && meu(det?.requestingUrl || wc.getURL())));
+  ses.setPermissionCheckHandler((wc, perm, origem) => ok.has(perm) && meu(origem || wc?.getURL()));
+  // "compartilhar tela" do menu da Furana: entrega a tela principal sem janela de escolha
+  ses.setDisplayMediaRequestHandler((req, cb) => {
+    desktopCapturer.getSources({ types: ['screen'] }).then(s => (s[0] ? cb({ video: s[0] }) : cb({}))).catch(() => cb({}));
+  });
+}
+
+function menu() {
+  const abrir = u => /^https?:/.test(u) && shell.openExternal(u);
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: 'Furana', submenu: [
+      { label: 'Abrir pasta de configuração (.env, persona, opencode.json)', click: () => shell.openPath(pastaConfig) },
+      { label: 'Diagnóstico (copiar relatório)', click: () => diagnostico().catch(e => falha('Não consegui gerar o diagnóstico.', e)) },
+      { label: 'Localizar o OpenCode…', click: () => localizarOpenCode().catch(e => falha('Não consegui configurar o OpenCode.', e)) },
+      { label: 'Escolher o cofre do Obsidian…', click: () => escolherCofre().catch(e => falha('Não consegui configurar o Obsidian.', e)) },
+      { type: 'separator' },
+      { label: 'Cadastrar meu rosto…', click: () => win?.loadURL(ORIGEM + '/enroll.html') },
+      { label: 'Abrir God\'s Eye View (Globo 3D)', click: () => abrirGlobo() },
+      { label: 'Bloquear agora', click: () => win?.loadURL(ORIGEM + '/lock.html') },
+      { type: 'separator' },
+      { label: 'Recarregar', accelerator: 'CmdOrCtrl+R', click: () => win?.reload() },
+      { label: 'Tela cheia', accelerator: 'F11', role: 'togglefullscreen' },
+      { label: 'Ferramentas do desenvolvedor', accelerator: 'F12', click: () => win?.webContents.toggleDevTools() },
+      { type: 'separator' }, { label: 'Sair', role: 'quit' }] },
+    { label: 'Editar', submenu: [{ role: 'undo', label: 'Desfazer' }, { role: 'redo', label: 'Refazer' }, { type: 'separator' },
+      { role: 'cut', label: 'Recortar' }, { role: 'copy', label: 'Copiar' }, { role: 'paste', label: 'Colar' }, { role: 'selectAll', label: 'Selecionar tudo' }] },
+  ]));
+  return abrir;
+}
+
+// Abre o God's Eye View (Olho de Deus) sempre roteado pelo Tor.
+function abrirGlobo() {
+  try { tor.garantirTor().catch(() => {}); } catch {}
+  const u = `http://127.0.0.1:${process.env.FURANA_GLOBE_PORT || 4173}`;
+  const ses = session.fromPartition('persist:globo-tor');
+  try { ses.setProxy({ proxyRules: 'socks5://127.0.0.1:9050' }); } catch {}
+  const w = new BrowserWindow({ width: 1280, height: 820, title: 'God\'s Eye View', autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, session: ses } });
+  w.loadURL(u);
+  return w;
+}
+
+function lerSettingFurana(chave, padrao = false) {
+  try {
+    const base = process.env.FURANA_DATA ? path.dirname(process.env.FURANA_DATA) : path.join(__dirname, 'data');
+    const f = path.join(base, 'settings.json');
+    const s = JSON.parse(fs.readFileSync(f, 'utf8'));
+    return s && s[chave] !== undefined ? s[chave] : padrao;
+  } catch { return padrao; }
+}
+
+function janela(abrir, ocultar = false) {
+  win = new BrowserWindow({
+    width: 1360, height: 860, minWidth: 980, minHeight: 640, backgroundColor: '#0b0b10', title: 'Furana', autoHideMenuBar: true,
+    show: !ocultar,
+    icon: path.join(__dirname, 'build', 'furana-icon.png'),
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true,
+      autoplayPolicy: 'no-user-gesture-required', // a Furana fala sem precisar de clique
+      backgroundThrottling: false },              // lembretes e avisos continuam funcionando com a janela minimizada
+  });
+  win.webContents.setWindowOpenHandler(({ url }) => { abrir(url); return { action: 'deny' }; }); // links de fontes abrem no navegador
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(ORIGEM)) { e.preventDefault(); abrir(url); } });
+  win.on('closed', () => { win = null; });
+  win.webContents.on('did-fail-load', (_e, cod, desc, url, principal) => { if (!principal) return; reg('A janela não carregou', url, cod, desc); setTimeout(() => win?.loadURL(ORIGEM), 1500); });
+  win.webContents.on('render-process-gone', (_e, d) => reg('Processo da janela caiu:', JSON.stringify(d)));
+  win.loadURL(ORIGEM + '/lock.html');
+}
+
+if (!app.requestSingleInstanceLock()) { reg('Já existe uma Furana aberta; esta cópia vai fechar.'); app.quit(); }
+else {
+  // Linux: captura de tela pelo PipeWire (Wayland). Em X11 o Chromium ignora a opção.
+  if (process.platform === 'linux') app.commandLine.appendSwitch('enable-features', 'WebRTCPipeWireCapturer');
+  app.on('second-instance', () => {
+    reg('Segunda abertura detectada.');
+    if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+    else if (abrirLink) janela(abrirLink); // a Furana já estava rodando, mas sem janela: abre uma
+  });
+  if (process.platform === 'win32') app.setAppUserModelId('com.furana.assistente'); // notificações Windows
+  app.whenReady().then(async () => {
+    reg('Iniciando Furana', app.getVersion(), process.platform, 'empacotado=' + app.isPackaged);
+    try {
+      if (await portaEmUso(PORT)) {
+        dialog.showErrorBox('Furana', `A porta ${PORT} está em uso por outro programa.\nFeche-o ou defina FURANA_PORT com outra porta.`);
+        return app.quit();
+      }
+      try { preparar(); } catch (e) { dialog.showErrorBox('Furana', 'Não consegui preparar as pastas do app:\n' + e.message); return app.quit(); }
+      if (process.platform === 'darwin') systemPreferences.askForMediaAccess('microphone').catch(() => {});
+      // No Linux (Bazzite/Fedora): a permissão de microfone é concedida pelo PipeWire/PulseAudio do sistema
+      permissoes();
+      reg('Pastas prontas; iniciando a ponte.');
+      global.furanaClipboardWrite = (texto) => {
+        clipboard.writeText(String(texto ?? ''));
+        return true;
+      };
+      global.furanaScreenshot = async () => {
+        const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1920, height: 1080 } });
+        if (!sources || !sources.length) throw new Error('sem tela disponível');
+        const jpg = sources[0].thumbnail.toJPEG(84);
+        return 'data:image/jpeg;base64,' + jpg.toString('base64');
+      };
+      ponte = require('./server.js'); // sobe a ponte e, se preciso, o OpenCode
+      const abrir = abrirLink = menu();
+      if (!(await esperarPorta())) { reg(`A ponte local não abriu a porta ${PORT}.`); dialog.showErrorBox('Furana', `A ponte local não iniciou (porta ${PORT}).`); return app.quit(); }
+      const iniciarOculto = !!lerSettingFurana('iniciarEmSegundoPlano', false);
+      const abrirJanelaAoIniciar = lerSettingFurana('abrirJanelaAoIniciar', true);
+      if (abrirJanelaAoIniciar) { app.setLoginItemSettings({ openAtLogin: true, openAsHidden: false }); }
+      else if (iniciarOculto) { app.setLoginItemSettings({ openAtLogin: true, openAsHidden: true }); }
+      else { app.setLoginItemSettings({ openAtLogin: false }); }
+      const ocultar = !abrirJanelaAoIniciar && iniciarOculto;
+      janela(abrir, ocultar); reg('Janela criada' + (ocultar ? ' (em segundo plano)' : '') + '.');
+      // Atualização automática via GitHub
+      try {
+        autoUpdater.autoDownload = true;
+        autoUpdater.autoInstallOnAppQuit = true;
+        autoUpdater.on('update-available', (info) => { reg('Atualização disponível:', info.version); if (win) win.webContents.send('update-available', info); });
+        autoUpdater.on('update-downloaded', (info) => { reg('Atualização baixada:', info.version); if (win) win.webContents.send('update-downloaded', info); dialog.showMessageBox(win, { type: 'info', title: 'Furana', message: 'Nova versão baixada. Reinicie para aplicar.', buttons: ['Reiniciar agora', 'Depois'] }).then(r => { if (r.response === 0) autoUpdater.quitAndInstall(); }); });
+        autoUpdater.on('error', (e) => { reg('Erro na atualização:', e.message); });
+        autoUpdater.checkForUpdates().catch(e => reg('checkForUpdates falhou:', e.message));
+        // verifica a cada 4 horas
+        setInterval(() => { autoUpdater.checkForUpdates().catch(() => {}); }, 4 * 60 * 60 * 1000);
+      } catch (e) { reg('autoUpdater não disponível:', e.message); }
+      // Ações que o Stream Deck (celular) dispara no PC.
+      try {
+        ponte.configurarAcoes({
+          abrirJanela: () => {
+            if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+            else { janela(abrir); }
+          },
+          abrirExterno: u => shell.openExternal(u),
+          abrirCaminho: p => shell.openPath(p),
+          abrirGlobo: () => abrirGlobo(),
+        });
+      } catch (e) { reg('Não configurei as ações do Stream Deck:', e); }
+      ponte.aguardarInicio().then(async ok => { // não achou o OpenCode sozinho? pergunta onde está (uma vez por abertura)
+        if (ok || !ponte.estadoOpenCode().naoAchou) return;
+        const r = await dialog.showMessageBox(win || undefined, { type: 'question', title: 'Furana', buttons: ['Localizar o OpenCode…', 'Agora não'], defaultId: 0, cancelId: 1,
+          message: 'Não encontrei o OpenCode neste computador.', detail: process.platform === 'win32' ? 'Clique em "Localizar" e escolha o arquivo opencode.exe (ou opencode-cli.exe / opencode.cmd). A Furana grava o caminho e inicia o OpenCode sozinha.\nSe ele ainda não está instalado: npm i -g opencode-ai' : 'Clique em "Localizar" e escolha o executável opencode ou opencode-cli.\nSe ele ainda não está instalado: npm i -g opencode-ai' });
+        if (r.response === 0) await localizarOpenCode();
+      }).catch(e => reg('Falha ao oferecer a localização do OpenCode:', e));
+      app.on('activate', () => { if (!win) janela(abrir); });
+    } catch (e) { falha('A Furana não conseguiu iniciar.', e); app.quit(); }
+  });
+  app.on('window-all-closed', () => app.quit());
+  app.on('will-quit', () => { try { ponte?.pararNucleo?.(); } catch {} try { ponte?.pararOpenCode(); } catch {} });
+}
