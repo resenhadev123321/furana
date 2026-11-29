@@ -123,12 +123,6 @@ Pressione `Ctrl+R` para recarregar. Se persistir, feche e abra a Furana.
 
 ---
 
-## 📄 Licença
-
-Projeto privado. Todos os direitos reservados.
-
----
-
 ## 🤝 Contribuindo
 
 1. Faça um fork do repositório.
@@ -136,10 +130,3 @@ Projeto privado. Todos os direitos reservados.
 3. Commit suas mudanças: `git commit -m 'feat: minha feature'`.
 4. Push: `git push origin minha-feature`.
 5. Abra um Pull Request.
-
----
-
-## 📞 Contato
-
-- **Site:** https://furana.app
-- **E-mail:** contato@furana.app
