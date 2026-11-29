@@ -2909,7 +2909,7 @@ const servidor = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url === '/api/kimi-k3/gerar') {
       const b = JSON.parse(await body(req));
       try {
-        const r = await kimiK3.gerar(String(b.prompt || ''), { gen: b.gen, preset: b.preset, incremental: b.incremental, threads: b.threads });
+        const r = await kimiK3.gerar(String(b.prompt || ''), { gen: b.gen, preset: b.preset, incremental: b.incremental, threads: b.threads, layers: b.layers });
         return send(res, 200, { ok: true, resultado: r });
       } catch (e) { return send(res, 500, { error: e.message }); }
     }

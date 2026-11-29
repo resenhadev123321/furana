@@ -19,6 +19,10 @@ function disponivel() {
   return fs.existsSync(BIN) && fs.existsSync(MODEL_DIR) && fs.existsSync(path.join(MODEL_DIR, 'config.json'));
 }
 
+function isPartial() {
+  return !fs.existsSync(path.join(MODEL_DIR, 'model-00096-of-000096.safetensors'));
+}
+
 function gerar(prompt, opts = {}) {
   return new Promise((resolve, reject) => {
     if (!disponivel()) {
@@ -28,13 +32,15 @@ function gerar(prompt, opts = {}) {
     const outFile = path.join(outDir, 'k3_run.json');
     const args = [
       MODEL_DIR,
-      '--trunk', TRUNK_DIR,
       '--preset', opts.preset || 'laptop',
       '--tok', MODEL_DIR,
       '--prompt', prompt,
       '--gen', String(opts.gen || 128),
       '--out', outFile,
     ];
+    const layers = opts.layers || (isPartial() ? 2 : null);
+    if (layers) args.push('--layers', String(layers));
+    if (opts.trunk && fs.existsSync(TRUNK_DIR)) args.push('--trunk', TRUNK_DIR);
     if (opts.incremental) args.push('--incremental');
     if (opts.threads) args.push('--threads', String(opts.threads));
     if (opts.stopId) args.push('--stop-id', String(opts.stopId));
