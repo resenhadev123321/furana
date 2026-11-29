@@ -65,7 +65,11 @@
       "tor/**/*",
       "build/icon.png",
       "package.json",
-      "resenhadev"
+      "resenhadev",
+      "email.js",
+      "musica.js",
+      "spotify.js",
+      "tor.js"
     ],
     "extraResources": [
       {
