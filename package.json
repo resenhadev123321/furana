@@ -27,7 +27,7 @@
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "asar": false,
+    "asar": true,
     "appId": "com.furana.assistente",
     "productName": "Furana",
     "directories": {
@@ -125,7 +125,13 @@
       "owner": "resenhadev123321",
       "repo": "furana",
       "releaseType": "release"
-    }
+    },
+    "asarUnpack": [
+      "**/*.node",
+      "**/*.py",
+      "tor/**/*",
+      "tools/**/*"
+    ]
   },
   "dependencies": {
     "@meri-imperiumi/eccodes-wasm": "2.48.2",
