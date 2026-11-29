@@ -16,13 +16,22 @@ try {
 // lê o arquivo .env (sem dependências): linhas CHAVE=valor
 try { for (const l of fs.readFileSync(path.join(process.env.FURANA_ENV_DIR || __dirname, '.env'), 'utf8').split(/\r?\n/)) { const m = l.match(/^\s*([A-Za-z0-9_]+)\s*=\s*(.*?)\s*$/); if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2'); } } catch {}
 
-const obs   = require('./obsidian'); // conexão com o Obsidian (lê OBSIDIAN_VAULT do .env já carregado acima)
-const email = require('./email');   // integração de email (IMAP/SMTP)
-const kimiK3 = require('./kimi-k3'); // integração com kimi-k3-in-c (inferência local)
-const spotify = require('./spotify'); // integração Spotify API (opcional)
-const musica  = require('./musica');  // controle nativo direto (zero configuração, funciona sem API)
-const tor     = require('./tor');     // serviço e navegação anônima via Tor
-const pc      = require('./pc');      // controle do PC (mouse, teclado, janelas, tela)
+let obs   = null; try { obs   = require('./obsidian'); } catch (e) { console.warn('Obsidian não disponível:', e.message); }
+let email = null; try { email = require('./email'); } catch (e) { console.warn('Email não disponível:', e.message); }
+let kimiK3 = null; try { kimiK3 = require('./kimi-k3'); } catch (e) { console.warn('Kimi K3 não disponível:', e.message); }
+let spotify = null; try { spotify = require('./spotify'); } catch (e) { console.warn('Spotify não disponível:', e.message); }
+let musica  = null; try { musica  = require('./musica'); } catch (e) { console.warn('Música não disponível:', e.message); }
+
+// Stubs para módulos opcionais ausentes (evita crash do app)
+if (!email) email = { listarContas: () => [], resumoParaAgente: async () => '', adicionarConta: async () => ({ error: 'Email indisponível' }), testarConexao: async () => ({ error: 'Email indisponível' }), removerConta: () => ({ ok: false }), listarEmails: async () => [], marcarLido: async () => ({ ok: false }), enviarEmail: async () => ({ ok: false, error: 'Email indisponível' }) };
+if (!kimiK3) kimiK3 = { disponivel: () => false, BIN: '', MODEL_DIR: '', TRUNK_DIR: '', gerar: async () => ({ error: 'Kimi K3 indisponível' }) };
+if (!spotify) spotify = { obterConfig: () => ({ conectado: false, temControle: false }), salvarCredenciais: async () => ({ ok: false }), desconectar: () => ({ ok: false }), buscar: async () => ({}), estadoAtual: async () => ({}), listarDispositivos: async () => ({}), tocar: async () => ({}), pausar: async () => ({}), proxima: async () => ({}), anterior: async () => ({}), volume: async () => ({}) };
+if (!musica) musica = { resumoParaAgente: async () => '', buscar: async () => ({}), estadoAtual: async () => ({}), tocar: async () => ({}), pausar: async () => ({}), proxima: async () => ({}), anterior: async () => ({}), volume: async () => ({}) };
+if (!obs) obs = { estado: () => ({ conectado: false }), lerNotasDoCofre: () => [] };
+let tor = null;
+try { tor = require('./tor'); } catch (e) { console.warn('Tor não disponível:', e.message); }
+let pc = null; try { pc = require('./pc'); } catch (e) { console.warn('PC não disponível:', e.message); }
+if (!pc) pc = { /* stub */ };
 // Núcleo de agentes, memória, projetos, autonomia e previsões (módulos sem dependências).
 const { criarArmazenamento } = require('./core/armazenamento');
 const { criarBarramento } = require('./core/eventos');
@@ -1808,7 +1817,7 @@ const pediuContinuacao = (pediuAgnes || pediuCf) && ultimoPedidoImagem && String
   // Modo Tor: garante que o Tor esteja rodando e conectado ANTES de qualquer consulta.
   let avisoTor = '';
   if (rede === 'tor') {
-    const st = await tor.garantirTor().catch((e) => ({ conectado: false, erro: e?.message || String(e) }));
+    const st = tor ? await tor.garantirTor().catch((e) => ({ conectado: false, erro: e?.message || String(e) })) : { conectado: false, erro: 'Tor indisponível' };
     if (!st?.conectado) avisoTor = `[AVISO: o Tor não confirmou conexão (${st?.erro || 'tempo esgotado'}). Se as consultas anônimas falharem, avise o usuário.]\n`;
   }
   const promptRede = rede === 'tor' ? `[Modo de navegação/pesquisa anônima: TOR ATIVADO. Utilize o Tor para consultas na web (proxy SOCKS5 em 127.0.0.1:9050, curl --socks5-hostname 127.0.0.1:9050 ou requisições protegidas).]\n${avisoTor}` : '';
@@ -2995,9 +3004,9 @@ const servidor = http.createServer(async (req, res) => {
     }
     if (url === '/api/obsidian/notas') { const e = obs.estado(); return send(res, 200, { conectado: e.conectado, notas: obs.lerNotasDoCofre() }); }
     if (url === '/api/globe/open' && req.method === 'POST') { if (acoesDesktop.abrirGlobo) acoesDesktop.abrirGlobo(); return send(res, 200, { ok: true, url: `http://127.0.0.1:${GLOBE_PORT}` }); }
-    if (url === '/api/tor/status') { return send(res, 200, await tor.obterStatus()); }
-    if (req.method === 'POST' && url === '/api/tor/start') { return send(res, 200, await tor.garantirTor()); }
-    if (req.method === 'POST' && url === '/api/tor/stop') { return send(res, 200, tor.pararTor()); }
+    if (url === '/api/tor/status') { return send(res, 200, tor ? await tor.obterStatus() : { conectado: false, erro: 'Tor indisponível' }); }
+    if (req.method === 'POST' && url === '/api/tor/start') { return send(res, 200, tor ? await tor.garantirTor() : { conectado: false, erro: 'Tor indisponível' }); }
+    if (req.method === 'POST' && url === '/api/tor/stop') { return send(res, 200, tor ? tor.pararTor() : { ok: false, erro: 'Tor indisponível' }); }
     // ---- Controle do PC ----
     if (url.startsWith('/api/pc/screenshot') && req.method === 'POST') {
       const inline = new URL('http://x' + (req.url || '')).searchParams.get('inline') === '1';
@@ -3067,7 +3076,7 @@ const GLOBE_DIR = path.join(__dirname, 'globe');
 let globeServidor = null;
 (async () => {
   try {
-    try { await tor.garantirTor(); } catch {}
+    try { if (tor) await tor.garantirTor(); } catch {}
     const mod = await import(pathToFileURL ? pathToFileURL(path.join(__dirname, 'globe-server.mjs')).href : ('file://' + path.join(__dirname, 'globe-server.mjs').replace(/\\/g, '/')));
     const cacheDir = path.join(path.dirname(DATA_FILE), 'globe-cache');
     const r = await mod.iniciarGlobo({ port: GLOBE_PORT, globeDir: GLOBE_DIR, cacheDir, log: (...a) => console.log(...a) });

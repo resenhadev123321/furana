@@ -2,7 +2,8 @@
 const { app, BrowserWindow, Menu, shell, session, desktopCapturer, dialog, systemPreferences, clipboard } = require('electron');
 const path = require('path'), fs = require('fs'), net = require('net');
 const { autoUpdater } = require('electron-updater');
-const tor = require('./tor');
+let tor = null;
+try { tor = require('./tor'); } catch (e) { console.warn('Tor não disponível:', e.message); }
 
 const PORT = +process.env.FURANA_PORT || 3741; // porta fixa: o navegador interno guarda as preferências por endereço
 const ORIGEM = `http://127.0.0.1:${PORT}`;
@@ -133,7 +134,7 @@ function menu() {
 
 // Abre o God's Eye View (Olho de Deus) sempre roteado pelo Tor.
 function abrirGlobo() {
-  try { tor.garantirTor().catch(() => {}); } catch {}
+  try { if (tor && tor.garantirTor) tor.garantirTor().catch(() => {}); } catch {}
   const u = `http://127.0.0.1:${process.env.FURANA_GLOBE_PORT || 4173}`;
   const ses = session.fromPartition('persist:globo-tor');
   try { ses.setProxy({ proxyRules: 'socks5://127.0.0.1:9050' }); } catch {}
