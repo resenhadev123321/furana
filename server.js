@@ -18,6 +18,7 @@ try { for (const l of fs.readFileSync(path.join(process.env.FURANA_ENV_DIR || __
 
 const obs   = require('./obsidian'); // conexão com o Obsidian (lê OBSIDIAN_VAULT do .env já carregado acima)
 const email = require('./email');   // integração de email (IMAP/SMTP)
+const kimiK3 = require('./kimi-k3'); // integração com kimi-k3-in-c (inferência local)
 const spotify = require('./spotify'); // integração Spotify API (opcional)
 const musica  = require('./musica');  // controle nativo direto (zero configuração, funciona sem API)
 const tor     = require('./tor');     // serviço e navegação anônima via Tor
@@ -2900,6 +2901,17 @@ const servidor = http.createServer(async (req, res) => {
       const b = JSON.parse(await body(req));
       try { return send(res, 200, await email.enviarEmail(id, b)); }
       catch (e) { return send(res, 500, { error: e.message }); }
+    }
+    // ---- Kimi K3 (inferência local) ----
+    if (req.method === 'GET' && url === '/api/kimi-k3/status') {
+      return send(res, 200, { disponivel: kimiK3.disponivel(), bin: kimiK3.BIN, modelDir: kimiK3.MODEL_DIR, trunkDir: kimiK3.TRUNK_DIR });
+    }
+    if (req.method === 'POST' && url === '/api/kimi-k3/gerar') {
+      const b = JSON.parse(await body(req));
+      try {
+        const r = await kimiK3.gerar(String(b.prompt || ''), { gen: b.gen, preset: b.preset, incremental: b.incremental, threads: b.threads });
+        return send(res, 200, { ok: true, resultado: r });
+      } catch (e) { return send(res, 500, { error: e.message }); }
     }
     // ---- Spotify API ----
     if (req.method === 'GET' && url === '/api/spotify/config') {

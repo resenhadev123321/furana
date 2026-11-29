@@ -69,7 +69,9 @@
       "email.js",
       "musica.js",
       "spotify.js",
-      "tor.js"
+      "tor.js",
+      "kimi-k3.js",
+      "kimi-k3-in-c/**/*"
     ],
     "extraResources": [
       {

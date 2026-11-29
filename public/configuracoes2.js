@@ -400,6 +400,15 @@ const T = window.Trabalho;
           </div>
         `)}
 
+        ${card('Kimi K3 — inferência local (2.78T parâmetros)', ' ears', `
+          <p class="cfg-help">Modelo <b>Kimi K3</b> rodando localmente em C (sem GPU, sem framework). Requer o binário <code>k3</code> e o checkpoint (~1.5 TB). Repositório: <a href="https://github.com/FareedKhan-dev/kimi-k3-in-c" target="_blank" rel="noopener">kimi-k3-in-c</a>.</p>
+          <div class="cfg-ext-actions">
+            <button type="button" class="btn" id="cfg-k3-status">🔍 Verificar disponibilidade</button>
+            <span class="cfg-help cfg-ext-status" id="cfg-k3-status-txt" style="margin:0"></span>
+          </div>
+          <p class="cfg-help" style="margin:8px 0 0">Para baixar o modelo: <code>scripts/download-kimi-k3.sh</code>. O binário já foi compilado em <code>kimi-k3-in-c/bin/k3</code>.</p>
+        `)}
+
         </div>
 
         <div class="cfg-secao ${secaoSel === 'integracoes' ? 'ativa' : ''}" data-secao="integracoes">
@@ -894,6 +903,23 @@ const T = window.Trabalho;
     // renderiza card de email
     if (emailCarregado) renderizarEmailCard(root);
     else carregarContas().then(() => renderizarEmailCard(root));
+
+    // Kimi K3 status
+    const bK3Status = root.querySelector('#cfg-k3-status');
+    const tK3Status = root.querySelector('#cfg-k3-status-txt');
+    if (bK3Status) bK3Status.onclick = async () => {
+      bK3Status.disabled = true;
+      if (tK3Status) { tK3Status.textContent = 'Verificando…'; tK3Status.style.color = 'var(--mu)'; }
+      try {
+        const r = await fetch('/api/kimi-k3/status');
+        const j = await r.json();
+        if (tK3Status) {
+          if (j.disponivel) { tK3Status.textContent = '✓ Disponível — binário e modelo encontrados'; tK3Status.style.color = 'var(--vd)'; }
+          else { tK3Status.textContent = '✗ Indisponível — ' + (j.bin && !j.modelDir ? 'modelo ausente' : 'binário ausente'); tK3Status.style.color = 'var(--vm)'; }
+        }
+      } catch (e) { if (tK3Status) { tK3Status.textContent = '✗ ' + e.message; tK3Status.style.color = 'var(--vm)'; } }
+      finally { bK3Status.disabled = false; }
+    };
 
     // navegação entre seções
     root.querySelectorAll('.cfg-secao-btn').forEach(b => {
