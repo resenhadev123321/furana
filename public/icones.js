@@ -1,4 +1,6 @@
-/* Furana — ícones SVG (Lucide, ISC) e logos oficiais das integrações. */
+/* Furana — ícones SVG e logos das integrações.
+   Fontes: Lucide (ISC), Simple Icons (CC0 1.0), LobeHub Icons (MIT) e
+   arquivos oficiais de marca da Agnes AI e da Picovoice. */
 (function () {
   'use strict';
   const ICONES = {
