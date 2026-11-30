@@ -847,3 +847,30 @@ body[data-s=thinking] #legenda::after {
   font: 700 10px/1 Inter, sans-serif;
 }
 .cc-sk-badge[hidden] { display: none; }
+
+/* ---------- ícones SVG (Lucide) e logos de marcas ---------- */
+.ico, .ico-marca { display: inline-block; vertical-align: -0.15em; flex: none; }
+.ico-marca img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ico-marca-agnes { display: inline-grid; place-items: center; background: #926AFF; border-radius: 6px; overflow: hidden; }
+.ico-marca-picovoice { display: inline-grid; place-items: center; border-radius: 5px; overflow: hidden; }
+.btn .ico, .btn .ico-marca { margin-right: 5px; }
+.cfg-secao-btn .ico { margin-right: 4px; vertical-align: -0.16em; }
+.cfg-ic .ico, .cfg-ic .ico-marca { vertical-align: middle; }
+.cfg-fast-ic .ico, .cfg-fast-ic .ico-marca { width: 22px; height: 22px; }
+.cfg-eye .ico, .cfg-eye .ico-marca { width: 16px; height: 16px; vertical-align: 0; }
+.cc-menu button .mi { display: inline-grid; place-items: center; width: 17px; height: 17px; flex: none; color: var(--mu); }
+.cc-menu button .mi .ico, .cc-menu button .mi .ico-marca { width: 15px; height: 15px; vertical-align: 0; }
+.cfg-modelo-logo { display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 6px; background: color-mix(in srgb, var(--lv) 14%, var(--pn-2)); border: 1px solid color-mix(in srgb, var(--lv) 22%, transparent); }
+.cfg-modelo-logo .ico, .cfg-modelo-logo .ico-marca { width: 15px; height: 15px; vertical-align: 0; }
+.cfg-modelo-logo .ico-marca-agnes { border-radius: 4px; }
+body[data-tema="escuro"] { color-scheme: dark; }
+body[data-tema="claro"], body:not([data-tema]) { color-scheme: light; }
+.sp-btn .ico { width: 14px; height: 14px; vertical-align: -0.12em; }
+.cc-rede-ico .ico-marca, .cc-rede-ico .ico { width: 15px; height: 15px; vertical-align: -0.18em; }
+.cc-menu .cc-mi-wrap { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
+
+/* seções de configuração no tema claro (os botões usavam fundo escuro fixo) */
+body[data-tema=claro] .cfg-secao-btn { background: var(--pn); border-color: var(--ln); color: var(--mu); }
+body[data-tema=claro] .cfg-secao-btn:hover { color: var(--tx); border-color: var(--lv); }
+body[data-tema=claro] .cfg-secao-btn.on { background: var(--pn-2); color: var(--tx); border-color: var(--lv); }
+body[data-tema=claro] .cfg-modelo-logo { background: color-mix(in srgb, var(--lv) 10%, var(--pn-2)); border-color: color-mix(in srgb, var(--lv) 20%, transparent); }

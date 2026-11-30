@@ -40,7 +40,7 @@
     if (meta) meta.setAttribute('content', t === 'claro' ? '#eef0f6' : '#08080b');
     const bt = $('#bt-tema');
     if (bt) {
-      bt.querySelector('.ic').textContent = t === 'claro' ? '🌙' : '☀️';
+      bt.querySelector('.ic').innerHTML = t === 'claro' ? Icones.svg('moon', { tamanho: 15 }) : Icones.svg('sun', { tamanho: 15 });
       bt.querySelector('.rot').textContent = t === 'claro' ? 'Tema escuro' : 'Tema claro';
     }
     try { window.dispatchEvent(new CustomEvent('furana:tema', { detail: t })); } catch {}
@@ -90,32 +90,32 @@
   /* ---------- comandos ---------- */
   const nomeAss = () => window.nomeAssistente || 'Furana';
   const CMD = () => [
-    { id: 'ir-furana', nome: 'Ir para ' + nomeAss(), desc: 'A tela principal', grupo: 'Navegação', ic: '🏠', tecla: 'Ctrl+1', exe: () => irParaAba('furana') },
-    { id: 'ir-mapa', nome: 'Ir para Mapa mental', desc: 'Ramos e ideias', grupo: 'Navegação', ic: '🧠', tecla: 'Ctrl+2', exe: () => irParaAba('mapa') },
-    { id: 'ir-tar', nome: 'Ir para Tarefas', desc: 'Quadro com cartões', grupo: 'Navegação', ic: '✅', tecla: 'Ctrl+3', exe: () => irParaAba('tar') },
-    { id: 'ir-notas', nome: 'Ir para Notas', desc: 'Suas anotações', grupo: 'Navegação', ic: '📝', tecla: 'Ctrl+4', exe: () => irParaAba('notas') },
-    { id: 'ir-est', nome: 'Ir para Estatísticas', desc: 'Números, tarefas e uso', grupo: 'Navegação', ic: '📊', tecla: 'Ctrl+5', exe: () => irParaAba('est') },
+    { id: 'ir-furana', nome: 'Ir para ' + nomeAss(), desc: 'A tela principal', grupo: 'Navegação', ic: Icones.svg('house'), tecla: 'Ctrl+1', exe: () => irParaAba('furana') },
+    { id: 'ir-mapa', nome: 'Ir para Mapa mental', desc: 'Ramos e ideias', grupo: 'Navegação', ic: Icones.svg('brain'), tecla: 'Ctrl+2', exe: () => irParaAba('mapa') },
+    { id: 'ir-tar', nome: 'Ir para Tarefas', desc: 'Quadro com cartões', grupo: 'Navegação', ic: Icones.svg('circle-check'), tecla: 'Ctrl+3', exe: () => irParaAba('tar') },
+    { id: 'ir-notas', nome: 'Ir para Notas', desc: 'Suas anotações', grupo: 'Navegação', ic: Icones.svg('notebook-pen'), tecla: 'Ctrl+4', exe: () => irParaAba('notas') },
+    { id: 'ir-est', nome: 'Ir para Estatísticas', desc: 'Números, tarefas e uso', grupo: 'Navegação', ic: Icones.svg('chart-column'), tecla: 'Ctrl+5', exe: () => irParaAba('est') },
 
-    { id: 'nova', nome: 'Nova conversa', desc: 'Reinicia a conversa com ela', grupo: 'Conversa', ic: '✨', tecla: 'Ctrl+Shift+N', exe: () => window.nova && nova() },
-    { id: 'modo', nome: 'Alternar modo texto / voz', desc: 'Troca a forma de conversar', grupo: 'Conversa', ic: '⌨️', exe: () => window.modo && modo() },
-    { id: 'mic', nome: 'Ligar / desligar microfone', desc: 'Muta ou retoma a escuta', grupo: 'Conversa', ic: '🎙️', tecla: 'Ctrl+M', exe: () => window.setMic && setMic(!window.muted) },
-    { id: 'cam', nome: 'Câmera', desc: 'Mostra o que a câmera vê', grupo: 'Conversa', ic: '📷', exe: () => window.olhar && olhar('cam') },
-    { id: 'tela', nome: 'Compartilhar tela', desc: 'Ela vê a sua tela', grupo: 'Conversa', ic: '🖥️', exe: () => window.olhar && olhar('tela') },
-    { id: 'interromper', nome: 'Interromper a fala', desc: 'Corta o áudio e o pensamento', grupo: 'Conversa', ic: '✋', tecla: 'Esc', exe: () => window.interrupt && interrupt() },
+    { id: 'nova', nome: 'Nova conversa', desc: 'Reinicia a conversa com ela', grupo: 'Conversa', ic: Icones.svg('sparkles'), tecla: 'Ctrl+Shift+N', exe: () => window.nova && nova() },
+    { id: 'modo', nome: 'Alternar modo texto / voz', desc: 'Troca a forma de conversar', grupo: 'Conversa', ic: Icones.svg('keyboard'), exe: () => window.modo && modo() },
+    { id: 'mic', nome: 'Ligar / desligar microfone', desc: 'Muta ou retoma a escuta', grupo: 'Conversa', ic: Icones.svg('mic'), tecla: 'Ctrl+M', exe: () => window.setMic && setMic(!window.muted) },
+    { id: 'cam', nome: 'Câmera', desc: 'Mostra o que a câmera vê', grupo: 'Conversa', ic: Icones.svg('camera'), exe: () => window.olhar && olhar('cam') },
+    { id: 'tela', nome: 'Compartilhar tela', desc: 'Ela vê a sua tela', grupo: 'Conversa', ic: Icones.svg('monitor'), exe: () => window.olhar && olhar('tela') },
+    { id: 'interromper', nome: 'Interromper a fala', desc: 'Corta o áudio e o pensamento', grupo: 'Conversa', ic: Icones.svg('hand'), tecla: 'Esc', exe: () => window.interrupt && interrupt() },
 
-    { id: 'tema', nome: 'Alternar tema claro / escuro', desc: 'Muda o visual do app', grupo: 'Aparência', ic: '🎨', exe: alternarTema },
-    { id: 'dens-c', nome: 'Densidade compacta', desc: 'Mais informação na tela', grupo: 'Aparência', ic: '▤', exe: () => aplicarDensidade('compacta') },
-    { id: 'dens-n', nome: 'Densidade normal', desc: 'Equilíbrio entre espaço e detalhe', grupo: 'Aparência', ic: '▥', exe: () => aplicarDensidade('normal') },
-    { id: 'dens-k', nome: 'Densidade confortável', desc: 'Alvos maiores, leitura folgada', grupo: 'Aparência', ic: '▦', exe: () => aplicarDensidade('confortavel') },
-    { id: 'full', nome: 'Tela cheia', desc: 'Maximiza a janela', grupo: 'Aparência', ic: '⛶', exe: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen() },
+    { id: 'tema', nome: 'Alternar tema claro / escuro', desc: 'Muda o visual do app', grupo: 'Aparência', ic: Icones.svg('palette'), exe: alternarTema },
+    { id: 'dens-c', nome: 'Densidade compacta', desc: 'Mais informação na tela', grupo: 'Aparência', ic: Icones.svg('rows-4'), exe: () => aplicarDensidade('compacta') },
+    { id: 'dens-n', nome: 'Densidade normal', desc: 'Equilíbrio entre espaço e detalhe', grupo: 'Aparência', ic: Icones.svg('rows-3'), exe: () => aplicarDensidade('normal') },
+    { id: 'dens-k', nome: 'Densidade confortável', desc: 'Alvos maiores, leitura folgada', grupo: 'Aparência', ic: Icones.svg('rows-2'), exe: () => aplicarDensidade('confortavel') },
+    { id: 'full', nome: 'Tela cheia', desc: 'Maximiza a janela', grupo: 'Aparência', ic: Icones.svg('maximize'), exe: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen() },
 
-    { id: 'rosto', nome: 'Cadastrar meu rosto', desc: 'Para desbloquear com o rosto', grupo: 'Segurança', ic: '🙂', exe: () => location.href = '/enroll.html' },
-    { id: 'bloquear', nome: 'Bloquear agora', desc: 'Protege ' + nomeAss() + ' com cadeado', grupo: 'Segurança', ic: '🔒', exe: () => location.href = '/lock.html' },
+    { id: 'rosto', nome: 'Cadastrar meu rosto', desc: 'Para desbloquear com o rosto', grupo: 'Segurança', ic: Icones.svg('smile'), exe: () => location.href = '/enroll.html' },
+    { id: 'bloquear', nome: 'Bloquear agora', desc: 'Protege ' + nomeAss() + ' com cadeado', grupo: 'Segurança', ic: Icones.svg('lock'), exe: () => location.href = '/lock.html' },
 
-    { id: 'backup', nome: 'Baixar backup dos dados', desc: 'Exporta agenda, tarefas e notas', grupo: 'Dados', ic: '💾', exe: () => window.Trabalho && Trabalho.backup() },
-    { id: 'exemplos', nome: 'Remover dados de exemplo', desc: 'Limpa os dados de demonstração', grupo: 'Dados', ic: '🧹', exe: () => window.Trabalho && Trabalho.removerExemplos() },
-    { id: 'notif', nome: 'Abrir central de notificações', desc: 'Lembretes e configurações', grupo: 'Dados', ic: '🔔', exe: () => { const n = $('#sino'); if (n) n.click(); } },
-    { id: 'globo', nome: 'Abrir God\'s Eye View (Globo 3D)', desc: 'Globo 3D com dados reais do planeta', grupo: 'Sistema', ic: '🌍', exe: () => fetch('/api/globe/open', { method: 'POST' }).catch(() => {}) }
+    { id: 'backup', nome: 'Baixar backup dos dados', desc: 'Exporta agenda, tarefas e notas', grupo: 'Dados', ic: Icones.svg('save'), exe: () => window.Trabalho && Trabalho.backup() },
+    { id: 'exemplos', nome: 'Remover dados de exemplo', desc: 'Limpa os dados de demonstração', grupo: 'Dados', ic: Icones.svg('eraser'), exe: () => window.Trabalho && Trabalho.removerExemplos() },
+    { id: 'notif', nome: 'Abrir central de notificações', desc: 'Lembretes e configurações', grupo: 'Dados', ic: Icones.svg('bell'), exe: () => { const n = $('#sino'); if (n) n.click(); } },
+    { id: 'globo', nome: 'Abrir God\'s Eye View (Globo 3D)', desc: 'Globo 3D com dados reais do planeta', grupo: 'Sistema', ic: Icones.svg('globe'), exe: () => fetch('/api/globe/open', { method: 'POST' }).catch(() => {}) }
   ];
 
   /* ---------- paleta ---------- */

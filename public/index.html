@@ -184,6 +184,7 @@ h2{display:flex;justify-content:space-between;font-size:12px;font-weight:600;col
 <link rel="stylesheet" href="trabalho.css">
 <link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="nucleo.css">
+<script src="icones.js"></script>
 </head>
 <body data-s="sleep" data-m="voice" data-tema="escuro" data-dens="normal">
 <div id="boot">
@@ -221,27 +222,27 @@ h2{display:flex;justify-content:space-between;font-size:12px;font-weight:600;col
   <button data-a="busca"><span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span class="rot">Buscar comandos</span><kbd>Ctrl+K</kbd></button>
   <div class="sep"></div>
   <div class="grp">Visual</div>
-  <button data-a="tema" id="bt-tema"><span class="ic">☀️</span><span class="rot">Tema claro</span></button>
-  <button data-a="dens"><span class="ic">▥</span><span class="rot">Densidade</span><kbd id="bt-dens">normal</kbd></button>
+  <button data-a="tema" id="bt-tema"><span class="ic" data-ico="sun"></span><span class="rot">Tema claro</span></button>
+  <button data-a="dens"><span class="ic" data-ico="rows-3"></span><span class="rot">Densidade</span><kbd id="bt-dens">normal</kbd></button>
   <div class="sep"></div>
   <div class="grp">Conversa</div>
-  <button data-a="modo" id="bt-modo"><span class="ic">⌨️</span><span class="rot">Modo texto</span></button>
-  <button data-olho="cam"><span class="ic">📷</span><span class="rot">Câmera</span></button>
-  <button data-olho="tela"><span class="ic">🖥️</span><span class="rot">Compartilhar tela</span></button>
-  <button data-a="nova"><span class="ic">✨</span><span class="rot">Nova conversa</span><kbd>Ctrl+Shift+N</kbd></button>
+  <button data-a="modo" id="bt-modo"><span class="ic" data-ico="keyboard"></span><span class="rot">Modo texto</span></button>
+  <button data-olho="cam"><span class="ic" data-ico="camera"></span><span class="rot">Câmera</span></button>
+  <button data-olho="tela"><span class="ic" data-ico="monitor"></span><span class="rot">Compartilhar tela</span></button>
+  <button data-a="nova"><span class="ic" data-ico="sparkles"></span><span class="rot">Nova conversa</span><kbd>Ctrl+Shift+N</kbd></button>
   <div class="sep"></div>
   <div class="grp">Sistema</div>
-  <button data-a="full"><span class="ic">⛶</span><span class="rot">Tela cheia</span></button>
-  <button data-a="rosto"><span class="ic">🙂</span><span class="rot">Cadastrar meu rosto</span></button>
-  <button data-a="bloquear"><span class="ic">🔒</span><span class="rot">Bloquear agora</span></button>
-  <button data-a="backup"><span class="ic">💾</span><span class="rot">Baixar backup</span></button>
-  <button data-a="exemplos"><span class="ic">🧹</span><span class="rot">Remover exemplos</span></button>
-  <button data-a="globo"><span class="ic">🌍</span><span class="rot">Abrir Globo 3D (God's Eye)</span></button>
+  <button data-a="full"><span class="ic" data-ico="maximize"></span><span class="rot">Tela cheia</span></button>
+  <button data-a="rosto"><span class="ic" data-ico="smile"></span><span class="rot">Cadastrar meu rosto</span></button>
+  <button data-a="bloquear"><span class="ic" data-ico="lock"></span><span class="rot">Bloquear agora</span></button>
+  <button data-a="backup"><span class="ic" data-ico="save"></span><span class="rot">Baixar backup</span></button>
+  <button data-a="exemplos"><span class="ic" data-ico="eraser"></span><span class="rot">Remover exemplos</span></button>
+  <button data-a="globo"><span class="ic" data-ico="globe"></span><span class="rot">Abrir Globo 3D (God's Eye)</span></button>
   <div class="sep"></div>
   <div class="grp">Ferramentas</div>
-  <button data-a="pentest"><span class="ic">🛡️</span><span class="rot">Pentest &amp; Segurança</span></button>
+  <button data-a="pentest"><span class="ic" data-ico="shield"></span><span class="rot">Pentest &amp; Segurança</span></button>
   <div class="sep"></div>
-  <button id="bt-atalhos"><span class="ic">⌘</span><span class="rot">Atalhos do teclado</span><kbd>F1</kbd></button>
+  <button id="bt-atalhos"><span class="ic" data-ico="command"></span><span class="rot">Atalhos do teclado</span><kbd>F1</kbd></button>
 </nav>
 
 <aside id="esq">
@@ -411,7 +412,7 @@ h2{display:flex;justify-content:space-between;font-size:12px;font-weight:600;col
         </div>
         <div class="cc-send-actions">
           <button type="button" id="cc-rede" class="cc-drop-btn" aria-label="Rede de navegação" title="Escolher rede: normal ou Tor">
-            <span id="cc-rede-ic">🌐</span>
+            <span id="cc-rede-ic" class="cc-rede-ico" data-ico="globe"></span>
             <span id="cc-rede-lbl">Normal</span>
           </button>
           <button id="mic" type="button" aria-label="Microfone" title="Pausar ou retomar o microfone (Ctrl+M)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z"/></svg></button>
@@ -1058,8 +1059,8 @@ async function send(text) {
   busy = true; stopRec(); nap(); S.msgs++; S.ev.push(Date.now());
   const sufixoTokens = [
     ...mencoesEnvio.map(id => `@${id}`),
-    ...skillsEnvio.map(id => `🧩 ${id.split('/').pop()}`),
-    ...anexosEnvio.map(a => `📎 ${a.nome || 'anexo'}`),
+    ...skillsEnvio.map(id => `skill: ${id.split('/').pop()}`),
+    ...anexosEnvio.map(a => `anexo: ${a.nome || 'anexo'}`),
   ];
   chatUser(sufixoTokens.length ? `${text} (${sufixoTokens.join(', ')})` : text);
   chatPendente(); state('thinking'); face('curiosa'); render();
@@ -1110,7 +1111,11 @@ async function send(text) {
 if (window.Chart) { Chart.defaults.color = '#cfcfda'; Chart.defaults.borderColor = 'rgba(185,162,255,.12)'; }
 const PAL = ['#b9a2ff', '#ffd479', '#ff8fb1', '#7fe3c4', '#7fb8ff', '#ff6a00'];
 const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
-const iconeWidget = t => ({ chart: '📊', stats: '📈', info: '💡', table: '📋', cards: '🗂️', agenda: '📅', tasks: '✅', spotify: '🎵', image: '🖼️' }[t] || '📌');
+const iconeWidget = t => ({
+  chart: Icones.svg('chart-column'), stats: Icones.svg('chart-line'), info: Icones.svg('lightbulb'),
+  table: Icones.svg('table'), cards: Icones.svg('folders'), agenda: Icones.svg('calendar'),
+  tasks: Icones.svg('circle-check'), spotify: Icones.marca('spotify'), image: Icones.svg('image')
+}[t] || Icones.svg('pin'));
 const tituloPadrao = t => ({ chart: 'Gráfico', stats: 'Estatísticas', info: 'Informações', table: 'Tabela de Dados', cards: 'Destaques', agenda: 'Agenda', tasks: 'Tarefas', spotify: 'Spotify Player', image: 'Imagem Gerada' }[t] || 'Painel');
 
 function widget(w) {
@@ -1162,11 +1167,11 @@ function widget(w) {
       const barTipos = document.createElement('div');
       barTipos.className = 'chart-tipos';
       const tiposDisponiveis = [
-        { k: 'bar', ic: '📊', d: 'Barras verticais' },
-        { k: 'horizontal', ic: '➡️', d: 'Barras horizontais' },
-        { k: 'line', ic: '📈', d: 'Gráfico de linha' },
-        { k: 'pie', ic: '🥧', d: 'Gráfico de pizza' },
-        { k: 'doughnut', ic: '🍩', d: 'Gráfico de rosca' }
+        { k: 'bar', ic: Icones.svg('chart-column'), d: 'Barras verticais' },
+        { k: 'horizontal', ic: Icones.svg('arrow-right'), d: 'Barras horizontais' },
+        { k: 'line', ic: Icones.svg('chart-line'), d: 'Gráfico de linha' },
+        { k: 'pie', ic: Icones.svg('chart-pie'), d: 'Gráfico de pizza' },
+        { k: 'doughnut', ic: Icones.svg('circle-dot'), d: 'Gráfico de rosca' }
       ];
       barTipos.innerHTML = tiposDisponiveis.map(t =>
         `<button type="button" class="chart-btn${t.k === tipoAtual ? ' ativo' : ''}" data-k="${t.k}" title="${t.d}">${t.ic}</button>`
@@ -1321,8 +1326,8 @@ function widget(w) {
         ${pr ? `<p class="info-desc" style="margin:0"><b>Prompt:</b> ${esc(pr)}</p>` : ''}
         ${(pv || md) ? `<div class="info-item"><span><b>API / Modelo:</b> ${esc([pv, md].filter(Boolean).join(' · '))}</span></div>` : ''}
         ${u ? `<div style="display:flex;gap:8px;flex-wrap:wrap">
-          <a class="btn pri" href="${esc(u)}" download="furana-imagem.png" style="text-decoration:none;font-size:12px;padding:6px 12px">⬇ Baixar imagem</a>
-          <a class="btn" href="${esc(u)}" target="_blank" rel="noopener" style="text-decoration:none;font-size:12px;padding:6px 12px">🔍 Abrir original</a>
+          <a class="btn pri" href="${esc(u)}" download="furana-imagem.png" style="text-decoration:none;font-size:12px;padding:6px 12px">${Icones.svg('download')} Baixar imagem</a>
+          <a class="btn" href="${esc(u)}" target="_blank" rel="noopener" style="text-decoration:none;font-size:12px;padding:6px 12px">${Icones.svg('external-link')} Abrir original</a>
         </div>` : ''}
       </div>`;
     },
@@ -1362,9 +1367,9 @@ function widget(w) {
           </div>
         </div>
         <div class="sp-controles">
-          <button class="sp-btn" id="sp-prev" title="Anterior">⏮</button>
-          <button class="sp-btn pri" id="sp-play" title="Tocar / Pausar">⏯</button>
-          <button class="sp-btn" id="sp-next" title="Próxima">⏭</button>
+          <button class="sp-btn" id="sp-prev" title="Anterior">${Icones.svg('skip-back', { tamanho: 14 })}</button>
+          <button class="sp-btn pri" id="sp-play" title="Tocar / Pausar">${Icones.svg('play', { tamanho: 14 })}</button>
+          <button class="sp-btn" id="sp-next" title="Próxima">${Icones.svg('skip-forward', { tamanho: 14 })}</button>
         </div>
       </div>`;
       const playBtn = b.querySelector('#sp-play');
@@ -1413,7 +1418,10 @@ function modo(qual) {
   const t = alvo === 'text';
   mode = alvo; document.body.dataset.m = mode;
   try { localStorage.setItem('furana-modo', t ? 'texto' : 'voz'); } catch {}
-  $('#bt-modo').textContent = t ? 'Voltar ao modo voz' : 'Modo texto';
+  const rotModo = $('#bt-modo')?.querySelector('.rot');
+  if (rotModo) rotModo.textContent = t ? 'Voltar ao modo voz' : 'Modo texto';
+  const icModo = $('#bt-modo')?.querySelector('.ic');
+  if (icModo) icModo.innerHTML = Icones.svg(t ? 'mic' : 'keyboard', { tamanho: 15 });
   const tec = $('#teclado');
   tec.title = t ? 'Voltar ao modo voz (microfone)' : 'Conversar por texto (sem microfone e sem voz)';
   tec.setAttribute('aria-pressed', String(t));
@@ -1535,14 +1543,14 @@ let mencoesChat = [];
 let skillsChat = [];
 function renderTokens() {
   const htmlMencoes = mencoesChat.map((m, i) =>
-    `<span class="cc-token" title="${esc(m.desc || m.label)}"><span>${esc(m.icone || '@')} @${esc(m.id)}</span><button type="button" data-m="${i}" title="Remover menção" aria-label="Remover menção">×</button></span>`
+    `<span class="cc-token" title="${esc(m.desc || m.label)}"><span>${m.ico ? Icones.svg(m.ico, { tamanho: 13 }) : '@'} @${esc(m.id)}</span><button type="button" data-m="${i}" title="Remover menção" aria-label="Remover menção">×</button></span>`
   );
   const htmlAnexos = anexosChat.map((a, i) => {
-    const ic = a.dataUrl ? '🖼️ ' : '📎 ';
+    const ic = a.dataUrl ? Icones.svg('image', { tamanho: 13 }) + ' ' : Icones.svg('paperclip', { tamanho: 13 }) + ' ';
     return `<span class="cc-token"><span>${ic}${esc(a.nome || a.name || 'arquivo')}</span><button type="button" data-i="${i}" title="Remover anexo" aria-label="Remover anexo">×</button></span>`;
   });
   const htmlSkills = skillsChat.map((s, i) =>
-    `<span class="cc-token" title="${esc(s.descricao || s.nome)}"><span>🧩 ${esc(s.nome)}</span><button type="button" data-s="${i}" title="Remover skill" aria-label="Remover skill">×</button></span>`
+    `<span class="cc-token" title="${esc(s.descricao || s.nome)}"><span>${Icones.svg('puzzle', { tamanho: 13 })} ${esc(s.nome)}</span><button type="button" data-s="${i}" title="Remover skill" aria-label="Remover skill">×</button></span>`
   );
   ccDrawer.innerHTML = [...htmlMencoes, ...htmlSkills, ...htmlAnexos].join('');
   ccDrawer.hidden = (anexosChat.length + mencoesChat.length + skillsChat.length) === 0;
@@ -1565,7 +1573,7 @@ function abrirMenuAcima(anchor, itens) {
     const b = document.createElement('button');
     b.type = 'button';
     if (it.ativo) b.className = 'ativo';
-    b.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.label)}</span>${it.sub ? `<small style="color:#82828b;font-size:11px;flex:none">${esc(it.sub)}</small>` : ''}`;
+    b.innerHTML = `<span class="cc-mi-wrap">${it.icon ? `<span class="mi">${it.icon}</span>` : ''}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.label)}</span></span>${it.sub ? `<small style="color:#82828b;font-size:11px;flex:none">${esc(it.sub)}</small>` : ''}`;
     b.onclick = e => { e.stopPropagation(); menu.remove(); it.onClick?.(); };
     menu.append(b);
   });
@@ -1577,16 +1585,16 @@ function abrirMenuAcima(anchor, itens) {
 
 // Menção (@): abre menu com contextos reais do app
 const MENCOES_OPCOES = [
-  { id: 'tela', icone: '🖥️', label: '🖥️ @tela — Capturar tela do PC', sub: 'Visão X11', desc: 'Captura a tela atual do PC e envia para análise' },
-  { id: 'camera', icone: '📷', label: '📷 @camera — Visão da webcam', sub: 'Câmera', desc: 'Liga/usa a webcam na mensagem' },
-  { id: 'tarefas', icone: '✅', label: '✅ @tarefas — Tarefas em aberto', sub: 'Kanban', desc: 'Inclui suas tarefas abertas no contexto' },
-  { id: 'agenda', icone: '📅', label: '📅 @agenda — Compromissos e eventos', sub: '7 dias', desc: 'Inclui eventos da agenda no contexto' },
-  { id: 'notas', icone: '📝', label: '📝 @notas — Notas e Obsidian', sub: 'Notas', desc: 'Inclui suas notas no contexto' },
-  { id: 'investigacao', icone: '🕵️', label: '🕵️ @investigacao — Quadro de Investigação', sub: 'Dossiê', desc: 'Inclui cartões e vínculos do quadro de investigação' },
-  { id: 'pentest', icone: '🛡️', label: '🛡️ @pentest — Segurança Ofensiva', sub: 'Ferramentas', desc: 'Inclui ferramentas de pentest disponíveis' },
-  { id: 'nucleo', icone: '🧬', label: '🧬 @nucleo — Memória, Projetos e Agentes', sub: 'Núcleo', desc: 'Inclui memória semântica e projetos ativos' },
-  { id: 'email', icone: '📧', label: '📧 @email — Caixa de entrada', sub: 'IMAP', desc: 'Inclui resumo dos e-mails recentes' },
-  { id: 'spotify', icone: '🎵', label: '🎵 @spotify — Player de música', sub: 'Spotify', desc: 'Inclui faixa e estado atual do Spotify' },
+  { id: 'tela', ico: 'monitor', label: '@tela — Capturar tela do PC', sub: 'Visão X11', desc: 'Captura a tela atual do PC e envia para análise' },
+  { id: 'camera', ico: 'camera', label: '@camera — Visão da webcam', sub: 'Câmera', desc: 'Liga/usa a webcam na mensagem' },
+  { id: 'tarefas', ico: 'circle-check', label: '@tarefas — Tarefas em aberto', sub: 'Kanban', desc: 'Inclui suas tarefas abertas no contexto' },
+  { id: 'agenda', ico: 'calendar', label: '@agenda — Compromissos e eventos', sub: '7 dias', desc: 'Inclui eventos da agenda no contexto' },
+  { id: 'notas', ico: 'notebook-pen', label: '@notas — Notas e Obsidian', sub: 'Notas', desc: 'Inclui suas notas no contexto' },
+  { id: 'investigacao', ico: 'fingerprint', label: '@investigacao — Quadro de Investigação', sub: 'Dossiê', desc: 'Inclui cartões e vínculos do quadro de investigação' },
+  { id: 'pentest', ico: 'shield', label: '@pentest — Segurança Ofensiva', sub: 'Ferramentas', desc: 'Inclui ferramentas de pentest disponíveis' },
+  { id: 'nucleo', ico: 'dna', label: '@nucleo — Memória, Projetos e Agentes', sub: 'Núcleo', desc: 'Inclui memória semântica e projetos ativos' },
+  { id: 'email', ico: 'mail', label: '@email — Caixa de entrada', sub: 'IMAP', desc: 'Inclui resumo dos e-mails recentes' },
+  { id: 'spotify', ico: 'music', label: '@spotify — Player de música', sub: 'Spotify', desc: 'Inclui faixa e estado atual do Spotify' },
 ];
 function adicionarMencao(m) {
   if (m.id === 'camera') {
@@ -1602,6 +1610,7 @@ $('#cc-mention').onclick = e => {
   e.stopPropagation();
   abrirMenuAcima($('#cc-mention'), MENCOES_OPCOES.map(m => ({
     label: m.label,
+    icon: Icones.svg(m.ico),
     sub: m.sub,
     ativo: mencoesChat.some(x => x.id === m.id),
     onClick: () => adicionarMencao(m),
@@ -1682,7 +1691,7 @@ async function buscarSkills(q) {
     const j = await r.json();
     skUltimo = j.itens || [];
     skLista.innerHTML = skUltimo.length
-      ? skUltimo.map(s => `<button type="button" class="cmd-it" role="option" data-sk="${esc(s.id)}"><span class="ci">🧩</span><span class="ct"><b>${esc(s.nome)}</b><small>${esc(s.descricao || s.categoria || 'sem descrição')}</small></span><span class="cg">${esc(s.fonte)}</span></button>`).join('')
+      ? skUltimo.map(s => `<button type="button" class="cmd-it" role="option" data-sk="${esc(s.id)}"><span class="ci">${Icones.svg('puzzle')}</span><span class="ct"><b>${esc(s.nome)}</b><small>${esc(s.descricao || s.categoria || 'sem descrição')}</small></span><span class="cg">${esc(s.fonte)}</span></button>`).join('')
       : '<div class="cmd-vazio">Nenhuma skill encontrada. Baixe o catálogo com <code>node tools/baixar-skills.js</code>.</div>';
     const st = j.estado || {}; const pf = st.porFonte || {};
     skTotal.textContent = `${st.total || 0} skills · ${pf.sickn33 || 0} sickn33 · ${pf.voltagent || 0} voltagent`;
@@ -1707,7 +1716,7 @@ skLista.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !skDlg.hidden) fecharSkills(); });
 
-// Dropdown de modelo — sincronizado em tempo real com "🧠 Modelos de IA (OpenCode)" nas Configurações
+// Dropdown de modelo — sincronizado em tempo real com "Modelos de IA (OpenCode)" nas Configurações
 const ccModel = $('#cc-model'), ccModelLbl = $('#cc-model-lbl');
 const NOMES_MODELOS_CONHECIDOS = {
   'google/gemini-3.5-flash-lite': 'Gemini 3.5 Flash Lite',
@@ -1819,27 +1828,30 @@ atualizarRotuloModeloChat();
 
 ccModel.onclick = e => {
   e.stopPropagation();
-  // Lista todos os modelos selecionados em "🧠 Modelos de IA (OpenCode)"; se nenhum estiver marcado lá, mostra os modelos padrão
+  // Lista todos os modelos selecionados em "Modelos de IA (OpenCode)"; se nenhum estiver marcado lá, mostra os modelos padrão
   const base = modelosPreferidosChat.length ? modelosPreferidosChat : modelosPadraoChat;
   // Garante que modelos externos configurados apareçam no seletor, mesmo sem marcação manual.
   const ids = [...new Set([...(window.modeloChatAtual ? [window.modeloChatAtual] : []), ...base, ...modelosExternosChat])].filter(Boolean);
   const itens = [
     {
-      label: (!window.modeloChatAtual ? '✓ ' : '') + '✨ Auto (automático)',
+      label: 'Auto (automático)',
+      icon: Icones.svg('sparkles'),
       sub: modelosPreferidosChat.length ? `${modelosPreferidosChat.length} na fila` : 'padrão',
       ativo: !window.modeloChatAtual,
       onClick: () => selecionarModeloChat(''),
     },
     { sep: true },
     ...ids.map(id => ({
-      label: (window.modeloChatAtual === id ? '✓ ' : '') + formatarNomeModelo(id),
+      label: formatarNomeModelo(id),
+      icon: Icones.provedor(id),
       sub: provedorDoModelo(id),
       ativo: window.modeloChatAtual === id,
       onClick: () => selecionarModeloChat(id),
     })),
     { sep: true },
     {
-      label: '🧠 Selecionar modelos de IA…',
+      label: 'Selecionar modelos de IA…',
+      icon: Icones.svg('brain'),
       sub: 'OpenCode, Agnes e Cloudflare',
       onClick: abrirConfigModelos,
     },
@@ -1854,7 +1866,7 @@ function aplicarRede(r, silencioso = false) {
   redeAtual = r === 'tor' ? 'tor' : 'normal';
   try { localStorage.setItem('furana-rede', redeAtual); } catch {}
   if (ccRedeLbl) ccRedeLbl.textContent = redeAtual === 'tor' ? 'Tor' : 'Normal';
-  if (ccRedeIc) ccRedeIc.textContent = redeAtual === 'tor' ? '🧅' : '🌐';
+  if (ccRedeIc) ccRedeIc.innerHTML = redeAtual === 'tor' ? Icones.marca('torproject', { tamanho: 15 }) : Icones.svg('globe', { tamanho: 15 });
   if (ccRede) ccRede.classList.toggle('tor-ativo', redeAtual === 'tor');
   if (redeAtual === 'tor') {
     fetch('/api/tor/start', { method: 'POST' }).catch(() => {});
@@ -1865,8 +1877,8 @@ aplicarRede(redeAtual, true);
 ccRede.onclick = e => {
   e.stopPropagation();
   abrirMenuAcima(ccRede, [
-    { label: (redeAtual === 'normal' ? '✓ ' : '') + '🌐 Navegador normal', sub: 'Direto', ativo: redeAtual === 'normal', onClick: () => aplicarRede('normal') },
-    { label: (redeAtual === 'tor' ? '✓ ' : '') + '🧅 Tor (anônimo)', sub: 'SOCKS5 9050', ativo: redeAtual === 'tor', onClick: () => aplicarRede('tor') },
+    { label: 'Navegador normal', icon: Icones.svg('globe'), sub: 'Direto', ativo: redeAtual === 'normal', onClick: () => aplicarRede('normal') },
+    { label: 'Tor (anônimo)', icon: Icones.marca('torproject'), sub: 'SOCKS5 9050', ativo: redeAtual === 'tor', onClick: () => aplicarRede('tor') },
   ]);
 };
 
@@ -1876,18 +1888,18 @@ ccSettings.onclick = e => {
   e.stopPropagation();
   const temaClaro = document.body.dataset.tema === 'claro';
   abrirMenuAcima(ccSettings, [
-    { label: '🧠 Modelos de IA…', sub: `${modelosPreferidosChat.length || modelosPadraoChat.length} ativos`, onClick: abrirConfigModelos },
-    { label: `🎭 Personalidade (${window.nomeAssistente || 'Furana'})…`, sub: 'Voz e persona', onClick: () => {
+    { label: 'Modelos de IA…', icon: Icones.svg('brain'), sub: `${modelosPreferidosChat.length || modelosPadraoChat.length} ativos`, onClick: abrirConfigModelos },
+    { label: `Personalidade (${window.nomeAssistente || 'Furana'})…`, icon: Icones.svg('drama'), sub: 'Voz e persona', onClick: () => {
       if (window.Trabalho?.aba) Trabalho.aba('cfg');
       setTimeout(() => document.querySelector('.cfg-personalidades')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
     } },
     { sep: true },
-    { label: `🎙️ Alternar para modo ${mode === 'text' ? 'voz (microfone)' : 'texto'}`, sub: mode === 'text' ? 'Texto' : 'Voz', onClick: () => modo(mode === 'text' ? 'voice' : 'text') },
-    { label: `🎨 Tema ${temaClaro ? 'escuro' : 'claro'}`, sub: temaClaro ? 'Claro' : 'Escuro', onClick: () => window.FuranaUI?.alternarTema?.() },
-    { label: '✨ Nova conversa (zerar contexto)', sub: 'Ctrl+Shift+N', onClick: () => nova() },
-    { label: '⌨️ Buscar comandos e atalhos', sub: 'Ctrl+K', onClick: () => window.FuranaUI?.abrirBusca?.() },
+    { label: `Alternar para modo ${mode === 'text' ? 'voz (microfone)' : 'texto'}`, icon: Icones.svg('mic'), sub: mode === 'text' ? 'Texto' : 'Voz', onClick: () => modo(mode === 'text' ? 'voice' : 'text') },
+    { label: `Tema ${temaClaro ? 'escuro' : 'claro'}`, icon: Icones.svg('palette'), sub: temaClaro ? 'Claro' : 'Escuro', onClick: () => window.FuranaUI?.alternarTema?.() },
+    { label: 'Nova conversa (zerar contexto)', icon: Icones.svg('sparkles'), sub: 'Ctrl+Shift+N', onClick: () => nova() },
+    { label: 'Buscar comandos e atalhos', icon: Icones.svg('keyboard'), sub: 'Ctrl+K', onClick: () => window.FuranaUI?.abrirBusca?.() },
     { sep: true },
-    { label: '⚙️ Todas as Configurações', onClick: () => window.Trabalho?.aba?.('cfg') },
+    { label: 'Todas as Configurações', icon: Icones.svg('settings'), onClick: () => window.Trabalho?.aba?.('cfg') },
   ]);
 };
 // Mostrar / esconder a barra de texto
@@ -1928,10 +1940,10 @@ if (progressBarEl) {
     e.stopPropagation();
     const tot = (S?.tok || 0), lim = 128000;
     abrirMenuAcima(progressBarEl, [
-      { label: `📊 Tokens na sessão: ${fmt(tot)} / ${fmt(lim)}`, sub: `${S?.msgs || 0} msg(s)` },
-      { label: `🧠 Modelo atual: ${formatarNomeModelo(window.modeloChatAtual || S?.modelo || '')}`, sub: provedorDoModelo(window.modeloChatAtual || S?.modelo || '') || 'Auto' },
+      { label: `Tokens na sessão: ${fmt(tot)} / ${fmt(lim)}`, icon: Icones.svg('chart-column'), sub: `${S?.msgs || 0} msg(s)` },
+      { label: `Modelo atual: ${formatarNomeModelo(window.modeloChatAtual || S?.modelo || '')}`, icon: Icones.provedor(window.modeloChatAtual || S?.modelo || ''), sub: provedorDoModelo(window.modeloChatAtual || S?.modelo || '') || 'Auto' },
       { sep: true },
-      { label: '✨ Nova conversa (limpar contexto)', onClick: () => nova() },
+      { label: 'Nova conversa (limpar contexto)', icon: Icones.svg('sparkles'), onClick: () => nova() },
     ]);
   };
 }
@@ -2015,7 +2027,7 @@ $('#acordar button').onclick = acordar;
 
 // Modo texto não precisa de microfone nem de som: entra direto, sem a tela de "Acordar".
 document.body.dataset.m = mode;
-$('#bt-modo').textContent = mode === 'text' ? 'Voltar ao modo voz' : 'Modo texto';
+{ const rotModo = $('#bt-modo')?.querySelector('.rot'); if (rotModo) rotModo.textContent = mode === 'text' ? 'Voltar ao modo voz' : 'Modo texto'; }
 $('#teclado').title = mode === 'text' ? 'Voltar ao modo voz (microfone)' : 'Conversar por texto (sem microfone e sem voz)';
 $('#teclado').setAttribute('aria-pressed', String(mode === 'text'));
 state('sleep'); aviso('', ''); render(); poll();

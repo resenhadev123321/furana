@@ -1,6 +1,18 @@
 /* Furana: aba de configurações */
 function _cfgInit() {
 const T = window.Trabalho;
+  const I = window.Icones || { svg: () => '', marca: () => '', persona: () => '', provedor: () => '' };
+  const ic = (n, t) => I.svg(n, { tamanho: t || 15 });
+  const br = (n, t) => I.marca(n, { tamanho: t || 18 });
+  // Botão de olho: alterna a visibilidade do campo e o ícone.
+  function ligarOlho(botao, input) {
+    if (!botao || !input) return;
+    botao.onclick = () => {
+      const mostrar = input.type === 'password';
+      input.type = mostrar ? 'text' : 'password';
+      botao.innerHTML = ic(mostrar ? 'eye-off' : 'eye');
+    };
+  }
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let settings = { elevenlabs: [], gemini: '', openai: '', anthropic: '', agnes: '', cloudflareToken: '', cloudflareAccountId: '', tema: '', cor: '#b9a2ff', homeAssistant: { url: '', token: '' }, voicestudio: { ativo: false, url: 'http://127.0.0.1:3900', chave: 'local', voz: 'default', modelo: 'tts-1', formato: 'mp3', modo: 'rapido', passos: 16, velocidade: 1.05 }, porcupine: { ativo: false, accessKey: '', phrase: 'Furana', sensitivities: 0.5, modelo: '' }, sherpaonnx: { ativo: false, modeloDir: '', keywords: 'furana', numThreads: 2, threshold: 0.25 } };
@@ -34,12 +46,12 @@ const T = window.Trabalho;
     const listHtml = contasEmail.length
       ? contasEmail.map(c => `
         <div class="cfg-email-conta" data-email-id="${esc(c.id)}">
-          <span class="cfg-email-ic">📧</span>
+          <span class="cfg-email-ic">${ic('mail', 20)}</span>
           <div class="cfg-email-info">
             <b>${esc(c.nome)}</b><small>${esc(c.user)}</small>
           </div>
-          <button type="button" class="cfg-email-btn-ver" data-id="${esc(c.id)}" title="Ver emails">📥 Ver</button>
-          <button type="button" class="cfg-email-btn-rm" data-id="${esc(c.id)}" title="Remover conta" aria-label="Remover">✕</button>
+          <button type="button" class="cfg-email-btn-ver" data-id="${esc(c.id)}" title="Ver emails">${ic('inbox')} Ver</button>
+          <button type="button" class="cfg-email-btn-rm" data-id="${esc(c.id)}" title="Remover conta" aria-label="Remover">${ic('x')}</button>
         </div>`).join('')
       : '<p class="cfg-help">Nenhuma conta conectada.</p>';
 
@@ -65,7 +77,7 @@ const T = window.Trabalho;
           <label class="cfg-label">Senha / senha de app
             <div class="cfg-key-row">
               <input type="password" class="cfg-input" id="cfg-email-pass" placeholder="Senha de app recomendada" autocomplete="off">
-              <button type="button" class="cfg-eye" id="cfg-email-eye" title="Mostrar/ocultar">👁</button>
+              <button type="button" class="cfg-eye" id="cfg-email-eye" title="Mostrar/ocultar">${ic('eye')}</button>
             </div>
           </label>
           <div id="cfg-email-host-extra" style="display:none">
@@ -78,8 +90,8 @@ const T = window.Trabalho;
           </div>
           <div class="cfg-email-hint" id="cfg-email-hint"></div>
           <div style="display:flex;gap:8px;margin-top:8px">
-            <button type="button" class="btn" id="cfg-email-testar">🔌 Testar conexão</button>
-            <button type="button" class="btn pri" id="cfg-email-add">✅ Conectar</button>
+            <button type="button" class="btn" id="cfg-email-testar">${ic('plug')} Testar conexão</button>
+            <button type="button" class="btn pri" id="cfg-email-add">${ic('circle-check')} Conectar</button>
           </div>
           <div class="cfg-email-status" id="cfg-email-status"></div>
         </div>
@@ -98,10 +110,7 @@ const T = window.Trabalho;
     setHint();
 
     // olho
-    el.querySelector('#cfg-email-eye').onclick = () => {
-      const p = el.querySelector('#cfg-email-pass');
-      p.type = p.type === 'password' ? 'text' : 'password';
-    };
+    ligarOlho(el.querySelector('#cfg-email-eye'), el.querySelector('#cfg-email-pass'));
 
     const getForm = () => ({
       tipo: el.querySelector('#cfg-email-tipo').value,
@@ -172,8 +181,8 @@ const T = window.Trabalho;
       const emails = j.emails || [];
       painel.innerHTML = `
         <div class="cfg-email-painel-head">
-          <b>📥 Caixa de entrada</b>
-          <button type="button" class="cfg-eye" id="cfg-email-painel-fechar" title="Fechar">✕</button>
+          <b>${ic('inbox')} Caixa de entrada</b>
+          <button type="button" class="cfg-eye" id="cfg-email-painel-fechar" title="Fechar">${ic('x')}</button>
         </div>
         <div class="cfg-email-lista-msgs">
           ${emails.length ? emails.map(e => `
@@ -222,7 +231,7 @@ const T = window.Trabalho;
       <div class="cfg-key-row">
         <span class="cfg-key-num">${i + 1}</span>
         <input type="password" class="cfg-input cfg-key" data-xi="${i}" value="${esc(k)}" placeholder="sk_…  (chave ${i + 1}${i === 0 ? ' — principal' : ''})" autocomplete="off" spellcheck="false">
-        <button type="button" class="cfg-eye" data-eye="${i}" title="Mostrar/ocultar" aria-label="Mostrar/ocultar chave">👁</button>
+        <button type="button" class="cfg-eye" data-eye="${i}" title="Mostrar/ocultar" aria-label="Mostrar/ocultar chave">${ic('eye')}</button>
       </div>`).join('');
 
     const fastHtml = (id, label, desc, icon, valor, placeholder) => `
@@ -234,7 +243,7 @@ const T = window.Trabalho;
         </div>
         <div class="cfg-key-row">
           <input type="${id === 'gemini' ? 'text' : 'password'}" class="cfg-input cfg-fast-key" data-fast="${id}" value="${esc(valor)}" placeholder="${placeholder}" autocomplete="off" spellcheck="false">
-          <button type="button" class="cfg-eye" data-fast-eye="${id}" title="Mostrar/ocultar" aria-label="Mostrar/ocultar">👁</button>
+          <button type="button" class="cfg-eye" data-fast-eye="${id}" title="Mostrar/ocultar" aria-label="Mostrar/ocultar">${ic('eye')}</button>
         </div>
       </div>`;
 
@@ -250,17 +259,17 @@ const T = window.Trabalho;
         <p class="cfg-help">Tema, voz (ElevenLabs) e APIs rápidas. As mudanças são salvas no servidor e aplicadas na hora.</p>
 
         <div class="cfg-secoes">
-          <button type="button" class="cfg-secao-btn ${secaoSel === 'aparencia' ? 'on' : ''}" data-secao="aparencia">🎨 Aparência</button>
-          <button type="button" class="cfg-secao-btn ${secaoSel === 'assistente' ? 'on' : ''}" data-secao="assistente">🎭 Assistente</button>
-          <button type="button" class="cfg-secao-btn ${secaoSel === 'voz' ? 'on' : ''}" data-secao="voz">🎙️ Voz</button>
-          <button type="button" class="cfg-secao-btn ${secaoSel === 'modelos' ? 'on' : ''}" data-secao="modelos">🧠 Modelos</button>
-          <button type="button" class="cfg-secao-btn ${secaoSel === 'integracoes' ? 'on' : ''}" data-secao="integracoes">🔌 Integrações</button>
-          <button type="button" class="cfg-secao-btn ${secaoSel === 'email' ? 'on' : ''}" data-secao="email">📧 E-mail</button>
-          <button type="button" class="cfg-secao-btn ${secaoSel === 'sistema' ? 'on' : ''}" data-secao="sistema">🚀 Sistema</button>
+          <button type="button" class="cfg-secao-btn ${secaoSel === 'aparencia' ? 'on' : ''}" data-secao="aparencia">${ic('palette')} Aparência</button>
+          <button type="button" class="cfg-secao-btn ${secaoSel === 'assistente' ? 'on' : ''}" data-secao="assistente">${ic('drama')} Assistente</button>
+          <button type="button" class="cfg-secao-btn ${secaoSel === 'voz' ? 'on' : ''}" data-secao="voz">${ic('mic')} Voz</button>
+          <button type="button" class="cfg-secao-btn ${secaoSel === 'modelos' ? 'on' : ''}" data-secao="modelos">${ic('brain')} Modelos</button>
+          <button type="button" class="cfg-secao-btn ${secaoSel === 'integracoes' ? 'on' : ''}" data-secao="integracoes">${ic('plug')} Integrações</button>
+          <button type="button" class="cfg-secao-btn ${secaoSel === 'email' ? 'on' : ''}" data-secao="email">${ic('mail')} E-mail</button>
+          <button type="button" class="cfg-secao-btn ${secaoSel === 'sistema' ? 'on' : ''}" data-secao="sistema">${ic('rocket')} Sistema</button>
         </div>
 
         <div class="cfg-secao ${secaoSel === 'aparencia' ? 'ativa' : ''}" data-secao="aparencia">
-        ${card('Aparência', '🎨', `
+        ${card('Aparência', ic('palette', 18), `
           <div class="cfg-theme">
             <button type="button" class="cfg-theme-btn ${temaAtual === 'escuro' ? 'on' : ''}" data-tema="escuro"><b>Escuro</b><small>padrão</small></button>
             <button type="button" class="cfg-theme-btn ${temaAtual === 'claro' ? 'on' : ''}" data-tema="claro"><b>Claro</b><small>diurno</small></button>
@@ -277,12 +286,12 @@ const T = window.Trabalho;
         </div>
 
         <div class="cfg-secao ${secaoSel === 'assistente' ? 'ativa' : ''}" data-secao="assistente">
-        ${card('Personalidade — ' + ((settings.personalidades || []).find(p => p.id === (settings.personalidade || 'furana'))?.nome || window.nomeAssistente || 'Furana'), '🎭', `
+        ${card('Personalidade — ' + ((settings.personalidades || []).find(p => p.id === (settings.personalidade || 'furana'))?.nome || window.nomeAssistente || 'Furana'), ic('drama', 18), `
           <div class="cfg-personalidades">
             ${(settings.personalidades || []).map(p => `
               <label class="cfg-pers ${settings.personalidade === p.id ? 'on' : ''}">
                 <input type="radio" name="cfg-pers" value="${esc(p.id)}" ${settings.personalidade === p.id ? 'checked' : ''}>
-                <span class="cfg-pers-emoji">${p.emoji}</span>
+                <span class="cfg-pers-emoji">${I.persona(p.id)}</span>
                 <span class="cfg-pers-info"><b>${esc(p.nome)}</b><small>${esc(p.especialidade)}</small></span>
                 <span class="cfg-pers-voz">voz dedicada</span>
               </label>
@@ -293,13 +302,13 @@ const T = window.Trabalho;
         </div>
 
         <div class="cfg-secao ${secaoSel === 'voz' ? 'ativa' : ''}" data-secao="voz">
-        ${card('Voz — ElevenLabs (até 15 chaves)', '🎙️', `
+        ${card('Voz — ElevenLabs (até 15 chaves)', br('elevenlabs', 18), `
           <p class="cfg-help">Furana usa a primeira chave disponível e passa para a próxima quando os créditos acabam. Cole até 15 chaves (uma por linha).</p>
           <div class="cfg-xi-list">${xiHtml}</div>
           <div class="cfg-help">${xiCount} chaves ativas</div>
         `)}
 
-        ${card('Voz local — VoiceStudio (fallback do ElevenLabs)', '🎙️', `
+        ${card('Voz local — VoiceStudio (fallback do ElevenLabs)', ic('audio-lines', 18), `
           <p class="cfg-help">Quando as chaves do ElevenLabs não têm créditos ou internet, a Furana pode usar o <b>VoiceStudio</b> rodando localmente (TTS OpenAI-compatível em <code>http://127.0.0.1:3900</code>). Configure-o no <b>modo rápido</b> (preset Fast, 16 passos) para respostas em segundos.</p>
           <label class="cfg-label"><input type="checkbox" id="cfg-vs-ativo" ${cfgVs.ativo ? 'checked' : ''}> Ativar VoiceStudio como voz local</label>
           <label class="cfg-label">URL do VoiceStudio
@@ -321,8 +330,8 @@ const T = window.Trabalho;
             <input type="number" class="cfg-input" id="cfg-vs-passos" min="0" max="64" value="${esc(String(cfgVs.passos || 0))}">
           </label>
           <div class="cfg-ext-actions">
-            <button type="button" class="btn" id="cfg-vs-testar">🔌 Testar VoiceStudio</button>
-            <button type="button" class="btn pri" id="cfg-vs-salvar">💾 Salvar</button>
+            <button type="button" class="btn" id="cfg-vs-testar">${ic('plug')} Testar VoiceStudio</button>
+            <button type="button" class="btn pri" id="cfg-vs-salvar">${ic('save')} Salvar</button>
             <span class="cfg-help cfg-ext-status" id="cfg-vs-status" style="margin:0"></span>
           </div>
           <audio id="cfg-vs-audio" controls style="width:100%;margin-top:8px;display:none"></audio>
@@ -331,33 +340,33 @@ const T = window.Trabalho;
         </div>
 
         <div class="cfg-secao ${secaoSel === 'modelos' ? 'ativa' : ''}" data-secao="modelos">
-        ${card('APIs rápidas (modelos)', '⚡', `
+        ${card('APIs rápidas (modelos)', ic('zap', 18), `
           <p class="cfg-help">Chaves para os modelos rápidas usados por ${esc(window.nomeAssistente || 'Furana')}. Se já houver uma chave configurada (via .env ou servidor), ela aparece abaixo.</p>
-          ${fastHtml('gemini', 'Gemini', 'Google — rápido e multimodal', '✨', settings.gemini, 'AIza… / AQ.…')}
-          ${fastHtml('openai', 'GPT (OpenAI)', 'OpenAI — GPT-4o e família', '🧠', settings.openai, 'sk-…')}
-          ${fastHtml('anthropic', 'Claude (Anthropic)', 'Anthropic — Claude', '🤖', settings.anthropic, 'sk-ant-…')}
+          ${fastHtml('gemini', 'Gemini', 'Google — rápido e multimodal', br('gemini', 22), settings.gemini, 'AIza… / AQ.…')}
+          ${fastHtml('openai', 'GPT (OpenAI)', 'OpenAI — GPT-4o e família', br('openai', 22), settings.openai, 'sk-…')}
+          ${fastHtml('anthropic', 'Claude (Anthropic)', 'Anthropic — Claude', br('anthropic', 22), settings.anthropic, 'sk-ant-…')}
         `)}
 
-        ${card('Provedores externos — Agnes AI e Cloudflare', '☁️', `
+        ${card('Provedores externos — Agnes AI e Cloudflare', ic('cloud', 18), `
           <p class="cfg-help">Conecte modelos na nuvem por API compatível com OpenAI. As chaves digitadas abaixo são <b>salvas automaticamente</b> ao digitar, colar ou clicar em Testar/Salvar, e os modelos entram na fila e no seletor da caixa de chat na hora.</p>
           <div class="cfg-fast">
             <div class="cfg-fast-head">
-              <span class="cfg-fast-ic">🅰️</span>
+              <span class="cfg-fast-ic">${br('agnes', 22)}</span>
               <div><b>Agnes AI</b><small>Agnes 3.0 / 2.5 — texto, imagem e raciocínio</small></div>
               <span class="cfg-badge ${settings.agnes ? 'ok' : 'off'}" data-ext-badge="agnes">${settings.agnes ? 'configurada' : 'não configurada'}</span>
             </div>
             <div class="cfg-key-row">
               <input type="password" class="cfg-input" data-ext="agnes" value="${esc(settings.agnes)}" placeholder="sk-… (AGNES_API_KEY)" autocomplete="off" spellcheck="false">
-              <button type="button" class="cfg-eye" data-ext-eye="agnes" title="Mostrar/ocultar" aria-label="Mostrar/ocultar chave">👁</button>
+              <button type="button" class="cfg-eye" data-ext-eye="agnes" title="Mostrar/ocultar" aria-label="Mostrar/ocultar chave">${ic('eye')}</button>
             </div>
             <div class="cfg-ext-actions">
-              <button type="button" class="btn" data-ext-test="agnes">🔌 Testar e salvar Agnes</button>
+              <button type="button" class="btn" data-ext-test="agnes">${ic('plug')} Testar e salvar Agnes</button>
               <span class="cfg-help cfg-ext-status" data-ext-status="agnes" style="margin:0"></span>
             </div>
           </div>
           <div class="cfg-fast">
             <div class="cfg-fast-head">
-              <span class="cfg-fast-ic">🟧</span>
+              <span class="cfg-fast-ic">${br('cloudflare', 22)}</span>
               <div><b>Cloudflare Workers AI</b><small>Llama, Qwen, DeepSeek, GLM, GPT-OSS e geração de imagem (Flux / SDXL)</small></div>
               <span class="cfg-badge ${(settings.cloudflareToken && settings.cloudflareAccountId) ? 'ok' : 'off'}" data-ext-badge="cloudflare">${(settings.cloudflareToken && settings.cloudflareAccountId) ? 'configurado' : 'não configurado'}</span>
             </div>
@@ -366,20 +375,20 @@ const T = window.Trabalho;
             </div>
             <div class="cfg-key-row">
               <input type="password" class="cfg-input" data-ext="cloudflareToken" value="${esc(settings.cloudflareToken)}" placeholder="API Token (CLOUDFLARE_API_TOKEN)" autocomplete="off" spellcheck="false">
-              <button type="button" class="cfg-eye" data-ext-eye="cloudflareToken" title="Mostrar/ocultar" aria-label="Mostrar/ocultar token">👁</button>
+              <button type="button" class="cfg-eye" data-ext-eye="cloudflareToken" title="Mostrar/ocultar" aria-label="Mostrar/ocultar token">${ic('eye')}</button>
             </div>
             <div class="cfg-ext-actions">
-              <button type="button" class="btn" data-ext-test="cloudflare">🔌 Testar e salvar Cloudflare</button>
+              <button type="button" class="btn" data-ext-test="cloudflare">${ic('plug')} Testar e salvar Cloudflare</button>
               <span class="cfg-help cfg-ext-status" data-ext-status="cloudflare" style="margin:0"></span>
             </div>
           </div>
           <div class="cfg-ext-actions" style="margin-top:8px;justify-content:space-between">
-            <button type="button" class="btn pri" id="cfg-ext-salvar">💾 Salvar chaves agora</button>
+            <button type="button" class="btn pri" id="cfg-ext-salvar">${ic('save')} Salvar chaves agora</button>
             <span class="cfg-help cfg-ext-status" id="cfg-ext-save-status" style="margin:0"></span>
           </div>
         `)}
 
-        ${card('Modelos de IA (OpenCode + Agnes + Cloudflare)', '🧠', `
+        ${card('Modelos de IA (OpenCode + Agnes + Cloudflare)', ic('brain', 18), `
           <p class="cfg-help">Selecione os modelos que ${esc(window.nomeAssistente || 'Furana')} pode usar. Todo modelo marcado aqui aparece imediatamente no seletor de modelos da caixa de chat. Modelos bloqueados por cota são pulados automaticamente.</p>
           <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px">
             <input type="search" id="cfg-modelo-filtro" class="cfg-input" placeholder="Filtrar modelos (ex: gemini, deepseek, agnes, cloudflare…)" autocomplete="off" spellcheck="false" style="padding:7px 10px;font-size:12px">
@@ -393,6 +402,7 @@ const T = window.Trabalho;
               const semChave = meta && !meta.disponivel;
               return `<label class="cfg-modelo ${selecionado ? 'on' : ''}"${meta ? ` title="${esc(meta.nome)}${semChave ? ' — configure a chave em Provedores externos' : ''}"` : ''}>
                 <input type="checkbox" data-modelo="${esc(m)}" ${selecionado ? 'checked' : ''}>
+                <span class="cfg-modelo-logo">${I.provedor(m)}</span>
                 <span class="cfg-modelo-nome">${esc(m)}</span>
                 ${prov ? `<span class="cfg-modelo-prov${semChave ? ' off' : ''}">${esc(prov + (semChave ? ' · sem chave' : ''))}</span>` : ''}
               </label>`;
@@ -400,10 +410,10 @@ const T = window.Trabalho;
           </div>
         `)}
 
-        ${card('Kimi K3 — inferência local (2.78T parâmetros)', ' ears', `
+        ${card('Kimi K3 — inferência local (2.78T parâmetros)', br('kimi', 18), `
           <p class="cfg-help">Modelo <b>Kimi K3</b> rodando localmente em C (sem GPU, sem framework). Requer o binário <code>k3</code> e o checkpoint (~1.5 TB). Repositório: <a href="https://github.com/FareedKhan-dev/kimi-k3-in-c" target="_blank" rel="noopener">kimi-k3-in-c</a>.</p>
           <div class="cfg-ext-actions">
-            <button type="button" class="btn" id="cfg-k3-status">🔍 Verificar disponibilidade</button>
+            <button type="button" class="btn" id="cfg-k3-status">${ic('search')} Verificar disponibilidade</button>
             <span class="cfg-help cfg-ext-status" id="cfg-k3-status-txt" style="margin:0"></span>
           </div>
           <p class="cfg-help" style="margin:8px 0 0">Para baixar o modelo: <code>scripts/download-kimi-k3.sh</code>. O binário já foi compilado em <code>kimi-k3-in-c/bin/k3</code>.</p>
@@ -412,7 +422,7 @@ const T = window.Trabalho;
         </div>
 
         <div class="cfg-secao ${secaoSel === 'integracoes' ? 'ativa' : ''}" data-secao="integracoes">
-        ${card('Home Assistant', '🏠', `
+        ${card('Home Assistant', br('homeassistant', 18), `
           <p class="cfg-help">Conecte a sua instalação do <b>Home Assistant</b> (home-assistant/core) para ver e controlar luzes, tomadas, cenas e scripts pela Furana. Crie um <b>token de longa duração</b> no seu perfil: Perfil → Tokens de acesso.</p>
           <label class="cfg-label">URL da instalação
             <input type="url" class="cfg-input" id="cfg-ha-url" placeholder="http://homeassistant.local:8123" value="${esc(cfgHA.url || '')}" autocomplete="off" spellcheck="false">
@@ -420,17 +430,17 @@ const T = window.Trabalho;
           <label class="cfg-label">Token de acesso
             <div class="cfg-key-row">
               <input type="password" class="cfg-input" id="cfg-ha-token" placeholder="eyJ0eXAiOiJKV1Qi…" value="${esc(cfgHA.token || '')}" autocomplete="off" spellcheck="false">
-              <button type="button" class="cfg-eye" id="cfg-ha-eye" title="Mostrar/ocultar" aria-label="Mostrar/ocultar token">👁</button>
+              <button type="button" class="cfg-eye" id="cfg-ha-eye" title="Mostrar/ocultar" aria-label="Mostrar/ocultar token">${ic('eye')}</button>
             </div>
           </label>
           <div class="cfg-ext-actions">
-            <button type="button" class="btn" id="cfg-ha-testar">🔌 Testar conexão</button>
-            <button type="button" class="btn pri" id="cfg-ha-salvar">💾 Salvar e conectar</button>
+            <button type="button" class="btn" id="cfg-ha-testar">${ic('plug')} Testar conexão</button>
+            <button type="button" class="btn pri" id="cfg-ha-salvar">${ic('save')} Salvar e conectar</button>
             <span class="cfg-help cfg-ext-status" id="cfg-ha-status"></span>
           </div>
         `)}
 
-        ${card('Picovoice Porcupine — wake word "Furana"', ' ears', `
+        ${card('Picovoice Porcupine — wake word "Furana"', br('picovoice', 18), `
           <p class="cfg-help">Wake word customizado via <b>Picovoice Porcupine</b> (treina "Furana" de verdade). Requer uma <b>Access Key gratuita</b> de <a href="https://console.picovoice.ai/" target="_blank" rel="noopener">console.picovoice.ai</a>.</p>
           <label class="cfg-label">Access Key do Picovoice
             <input type="password" class="cfg-input" id="cfg-pp-accesskey" placeholder="sua access key" value="${esc((settings.porcupine || {}).accessKey || '')}" autocomplete="off" spellcheck="false">
@@ -442,13 +452,13 @@ const T = window.Trabalho;
             <input type="number" class="cfg-input" id="cfg-pp-sens" min="0" max="1" step="0.05" value="${esc(String((settings.porcupine || {}).sensitivities ?? 0.5))}">
           </label>
           <div class="cfg-ext-actions">
-            <button type="button" class="btn" id="cfg-pp-treinar">🧠 Treinar wake word "Furana"</button>
-            <button type="button" class="btn" id="cfg-pp-testar">🔍 Testar (5 s)</button>
+            <button type="button" class="btn" id="cfg-pp-treinar">${ic('brain')} Treinar wake word "Furana"</button>
+            <button type="button" class="btn" id="cfg-pp-testar">${ic('search')} Testar (5 s)</button>
             <span class="cfg-help cfg-ext-status" id="cfg-pp-status" style="margin:0"></span>
           </div>
         `)}
 
-        ${card('sherpa-onnx — reconhecimento offline + wake word', ' ears', `
+        ${card('sherpa-onnx — reconhecimento offline + wake word', ic('audio-lines', 18), `
           <p class="cfg-help">Toolkit de reconhecimento de fala <b>offline</b> (k2-fsa/sherpa-onnx). Suporta keyword spotting (wake word) e ASR sem internet. Requer os arquivos de modelo baixados.</p>
           <label class="cfg-label">Diretório dos modelos (tokens.txt, encoder*.onnx, decoder*.onnx, joiner*.onnx)
             <input type="text" class="cfg-input" id="cfg-sh-modelodir" placeholder="/caminho/para/modelos" value="${esc((settings.sherpaonnx || {}).modeloDir || '')}" autocomplete="off" spellcheck="false">
@@ -460,27 +470,27 @@ const T = window.Trabalho;
             <input type="number" class="cfg-input" id="cfg-sh-threshold" min="0.05" max="1" step="0.05" value="${esc(String((settings.sherpaonnx || {}).threshold ?? 0.25))}">
           </label>
           <div class="cfg-ext-actions">
-            <button type="button" class="btn" id="cfg-sh-verificar">🔍 Verificar instalação</button>
-            <button type="button" class="btn" id="cfg-sh-testar">🎤 Testar (5 s)</button>
+            <button type="button" class="btn" id="cfg-sh-verificar">${ic('search')} Verificar instalação</button>
+            <button type="button" class="btn" id="cfg-sh-testar">${ic('mic')} Testar (5 s)</button>
             <span class="cfg-help cfg-ext-status" id="cfg-sh-status" style="margin:0"></span>
           </div>
           <p class="cfg-help" style="margin:8px 0 0">Baixe os modelos em <a href="https://github.com/k2-fsa/sherpa-onnx/releases" target="_blank" rel="noopener">github.com/k2-fsa/sherpa-onnx/releases</a> (ex.: <code>sherpa-onnx-kws-zipformer-wenetspeech-3.3M</code>).</p>
         `)}
 
-        ${card('LocalSend — compartilhamento de arquivos na rede local', '📡', `
+        ${card('LocalSend — compartilhamento de arquivos na rede local', br('localsend', 18), `
           <p class="cfg-help">Binário <code>localsend-cli</code> instalado em <code>~/.local/bin</code>. Permite enviar arquivos, pastas ou texto para outros dispositivos na mesma rede local (alternativa ao AirDrop).</p>
           <div class="cfg-ext-actions">
-            <button type="button" class="btn" id="cfg-ls-status">🔌 Verificar status</button>
+            <button type="button" class="btn" id="cfg-ls-status">${ic('plug')} Verificar status</button>
             <span class="cfg-help cfg-ext-status" id="cfg-ls-status-txt" style="margin:0"></span>
           </div>
           <p class="cfg-help" style="margin:8px 0 0">Comandos: <code>localsend-cli send --to ALIAS_OU_IP ARQUIVO</code> · <code>localsend-cli send --text "mensagem"</code>. Peça à Furana para enviar arquivos e ela executa via bash/curl.</p>
         `)}
 
-        ${card('Mickey — KVM (teclado/mouse entre PCs)', '🖱️', `
+        ${card('Mickey — KVM (teclado/mouse entre PCs)', ic('mouse-pointer', 18), `
           <p class="cfg-help">Binário <code>mickey</code> instalado em <code>~/.local/bin</code>. Compartilha um único teclado/mouse entre vários PCs da rede local, com clipboard compartilhado.</p>
           <div class="cfg-ext-actions">
-            <button type="button" class="btn" id="cfg-mk-status">🔌 Verificar status</button>
-            <button type="button" class="btn pri" id="cfg-mk-discover">🔍 Descobrir PCs</button>
+            <button type="button" class="btn" id="cfg-mk-status">${ic('plug')} Verificar status</button>
+            <button type="button" class="btn pri" id="cfg-mk-discover">${ic('search')} Descobrir PCs</button>
             <span class="cfg-help cfg-ext-status" id="cfg-mk-status-txt" style="margin:0"></span>
           </div>
           <p class="cfg-help" style="margin:8px 0 0">Comandos: <code>mickey status</code> · <code>mickey peers</code> · <code>mickey go NOME</code> · <code>mickey home</code>. Para ativar, rode <code>mickey run</code> (ou <code>mickey start</code>) em cada PC.</p>
@@ -489,12 +499,12 @@ const T = window.Trabalho;
         </div>
 
         <div class="cfg-secao ${secaoSel === 'email' ? 'ativa' : ''}" data-secao="email">
-        ${card('Emails', '📧', `<div id="cfg-email-card"><div class="cfg-help">Carregando…</div></div><div id="cfg-email-painel" style="display:none"></div>`)}
+        ${card('Emails', ic('mail', 18), `<div id="cfg-email-card"><div class="cfg-help">Carregando…</div></div><div id="cfg-email-painel" style="display:none"></div>`)}
 
         </div>
 
         <div class="cfg-secao ${secaoSel === 'sistema' ? 'ativa' : ''}" data-secao="sistema">
-        ${card('Inicialização do PC', '🚀', `
+        ${card('Inicialização do PC', ic('rocket', 18), `
           <label style="display:flex;align-items:center;gap:10px;cursor:pointer">
             <input type="checkbox" id="cfg-iniciar-ao-ligar" ${settings.abrirJanelaAoIniciar ? 'checked' : ''}>
             <span>Abrir a Furana automaticamente ao ligar o computador (com a janela visível)</span>
@@ -505,7 +515,7 @@ const T = window.Trabalho;
         </div>
 
         <div class="cfg-actions">
-          <button type="button" class="btn pri" id="cfg-salvar">💾 Salvar alterações</button>
+          <button type="button" class="btn pri" id="cfg-salvar">${ic('save')} Salvar alterações</button>
           <span class="cfg-status" id="cfg-status"></span>
         </div>
       </div>`;
@@ -553,23 +563,19 @@ const T = window.Trabalho;
     });
 
     // olho (mostrar/ocultar) para ElevenLabs
-    root.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => {
-      const i = +b.dataset.eye;
-      const inp = root.querySelector(`[data-xi="${i}"]`);
-      if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+    root.querySelectorAll('[data-eye]').forEach(b => {
+      ligarOlho(b, root.querySelector(`[data-xi="${b.dataset.eye}"]`));
     });
     // olho para fast APIs
-    root.querySelectorAll('[data-fast-eye]').forEach(b => b.onclick = () => {
-      const id = b.dataset.fastEye;
-      const inp = root.querySelector(`[data-fast="${id}"]`);
-      if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+    root.querySelectorAll('[data-fast-eye]').forEach(b => {
+      ligarOlho(b, root.querySelector(`[data-fast="${b.dataset.fastEye}"]`));
     });
-    // olho e teste dos provedores externos
-    root.querySelectorAll('[data-ext-eye]').forEach(b => b.onclick = () => {
-      const id = b.dataset.extEye;
-      const inp = root.querySelector(`[data-ext="${id}"]`);
-      if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+    // olho dos provedores externos
+    root.querySelectorAll('[data-ext-eye]').forEach(b => {
+      ligarOlho(b, root.querySelector(`[data-ext="${b.dataset.extEye}"]`));
     });
+    // olho do Home Assistant
+    ligarOlho(root.querySelector('#cfg-ha-eye'), root.querySelector('#cfg-ha-token'));
 
     function sincronizarCamposDoDOM(rEl) {
       if (!rEl) return;
