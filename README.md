@@ -43,7 +43,7 @@ O app inicia o `opencode serve` sozinho, dentro da pasta de trabalho dela.
 ## 📦 Gerar o instalador
 
 ### Windows
-Dê dois cliques em **`gerar-instalador.bat`** (ou `npm run dist`). O instalador sai em `dist/` (`Furana Setup 0.5.0.exe`).
+Dê dois cliques em **`gerar-instalador.bat`** (ou `npm run dist`). O instalador sai em `dist/` (`Furana Setup <versão>.exe`).
 
 ### macOS
 ```bash
@@ -57,7 +57,7 @@ npm run dist:deb     # .deb
 npm run dist:rpm     # .rpm
 ```
 
-- O `.env` com a sua chave **entra dentro do instalador**. Não distribua o instalador para outras pessoas sem antes apagar o `.env` (ou gere uma chave só para elas).
+- O instalador **não inclui** o seu `.env` pessoal: as chaves são configuradas dentro do app (Configurações) ou no `.env` da pasta de dados do usuário.
 - No app instalado, configurações e dados ficam em `%APPDATA%\Furana` (Windows) / `~/.config/Furana` (Linux).
 
 ---
@@ -67,8 +67,8 @@ npm run dist:rpm     # .rpm
 O app usa `electron-updater` com publicação no GitHub Releases. Para publicar uma nova versão:
 
 1. Atualize a versão no `package.json`.
-2. Gere o instalador: `npm run dist`.
-3. Crie uma Release no GitHub com o `.exe` e o `.blockmap`.
+2. Gere os instaladores (`npm run dist`, `npm run dist:linux`, `npm run dist:deb`).
+3. Crie uma Release no GitHub com o `.exe`, o `.exe.blockmap`, o `latest.yml`, o AppImage, o `.deb` e o `latest-linux.yml`.
 4. Os usuários recebem a atualização automaticamente.
 
 > **Configuração:** ajuste `build.publish.owner` no `package.json` para o seu usuário/organização do GitHub.
