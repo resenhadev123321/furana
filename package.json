@@ -1,6 +1,6 @@
 {
   "name": "furana",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "Furana assistente de voz para desktop, sobre o OpenCode",
   "scripts": {
@@ -74,10 +74,6 @@
       "kimi-k3-in-c/**/*"
     ],
     "extraResources": [
-      {
-        "from": ".env",
-        "to": ".env"
-      },
       {
         "from": ".env.example",
         "to": ".env.example"
