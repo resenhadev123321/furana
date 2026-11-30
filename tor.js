@@ -5,10 +5,39 @@ const { spawn, execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const net = require('net');
+const os = require('os');
 
-const TOR_DIR = path.join(__dirname, 'tor');
-const TOR_BIN = path.join(TOR_DIR, 'tor', 'tor');
-const TOR_DATA = path.join(TOR_DIR, 'data');
+const BASE_UNPACKED = __dirname.replace(/app\.asar([/\\]|$)/, 'app.asar.unpacked$1');
+const TOR_DIR = fs.existsSync(path.join(BASE_UNPACKED, 'tor')) ? path.join(BASE_UNPACKED, 'tor') : path.join(__dirname, 'tor');
+function resolverTorBin() {
+  const isWin = process.platform === 'win32';
+  const candidatos = isWin
+    ? [
+        path.join(TOR_DIR, 'tor', 'tor.exe'),
+        path.join(process.env.LOCALAPPDATA || '', 'Tor Browser', 'Browser', 'TorBrowser', 'Tor', 'tor.exe'),
+        path.join(process.env.USERPROFILE || '', 'Desktop', 'Tor Browser', 'Browser', 'TorBrowser', 'Tor', 'tor.exe'),
+        'C:\\Program Files\\Tor Browser\\Browser\\TorBrowser\\Tor\\tor.exe'
+      ]
+    : [
+        path.join(TOR_DIR, 'tor', 'tor'),
+        '/usr/bin/tor',
+        '/usr/local/bin/tor'
+      ];
+  for (const c of candidatos) {
+    if (c && fs.existsSync(c)) return c;
+  }
+  return candidatos[0];
+}
+function resolverTorData() {
+  if (process.env.FURANA_DATA) return path.join(path.dirname(process.env.FURANA_DATA), 'tor-data');
+  if (__dirname.includes('app.asar') || process.platform === 'win32') {
+    const base = process.env.APPDATA || process.env.LOCALAPPDATA || process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
+    return path.join(base, 'Furana', 'tor-data');
+  }
+  return path.join(TOR_DIR, 'data');
+}
+const TOR_BIN = resolverTorBin();
+const TOR_DATA = resolverTorData();
 const SOCKS_PORT = 9050;
 const CONTROL_PORT = 9051;
 
@@ -139,8 +168,15 @@ function iniciarTor() {
     ];
 
     try {
+      const isWin = process.platform === 'win32';
+      const binDir = path.dirname(TOR_BIN);
+      const env = isWin
+        ? process.env
+        : { ...process.env, LD_LIBRARY_PATH: binDir + (process.env.LD_LIBRARY_PATH ? ':' + process.env.LD_LIBRARY_PATH : '') };
       const proc = spawn(TOR_BIN, args, {
-        detached: true,
+        detached: !isWin,
+        windowsHide: true,
+        env,
         stdio: ['ignore', 'pipe', 'pipe']
       });
       torProcess = proc;

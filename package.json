@@ -1,6 +1,6 @@
 {
   "name": "furana",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "description": "Furana assistente de voz para desktop, sobre o OpenCode",
   "scripts": {
@@ -63,7 +63,14 @@
       "gods-eye-view/scripts/**/*",
       "gods-eye-view/public/quebec-cameras.json",
       "tor/**/*",
+      "!tor/data/cached-*",
+      "!tor/data/keys{,/**/*}",
+      "!tor/data/lock",
+      "!tor/data/state",
+      "!tor/tor-expert*",
+      "!tor/debug{,/**/*}",
       "build/icon.png",
+      "build/furana-icon.png",
       "package.json",
       "resenhadev",
       "email.js",
@@ -86,10 +93,11 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "perMachine": false,
+      "perMachine": true,
       "shortcutName": "Furana",
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "include": "build/installer.nsh"
     },
     "mac": {
       "target": "dmg",

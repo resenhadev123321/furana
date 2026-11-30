@@ -1,9 +1,10 @@
 // Furana — app de desktop (Electron). Abre a interface numa janela própria; a ponte (server.js) roda dentro do app.
 const { app, BrowserWindow, Menu, shell, session, desktopCapturer, dialog, systemPreferences, clipboard } = require('electron');
 const path = require('path'), fs = require('fs'), net = require('net');
-const { autoUpdater } = require('electron-updater');
+let autoUpdater = null;
+try { ({ autoUpdater } = require('electron-updater')); } catch (e) { console.warn('autoUpdater não disponível:', e.message); }
 let tor = null;
-try { tor = require('./tor'); } catch (e) { console.warn('Tor não disponível:', e.message); }
+try { tor = require('./tor.js'); } catch (e) { console.warn('Tor não disponível:', e.message); }
 
 const PORT = +process.env.FURANA_PORT || 3741; // porta fixa: o navegador interno guarda as preferências por endereço
 const ORIGEM = `http://127.0.0.1:${PORT}`;

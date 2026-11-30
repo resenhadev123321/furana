@@ -29,7 +29,8 @@ if (!spotify) spotify = { obterConfig: () => ({ conectado: false, temControle: f
 if (!musica) musica = { resumoParaAgente: async () => '', buscar: async () => ({}), estadoAtual: async () => ({}), tocar: async () => ({}), pausar: async () => ({}), proxima: async () => ({}), anterior: async () => ({}), volume: async () => ({}) };
 if (!obs) obs = { estado: () => ({ conectado: false }), lerNotasDoCofre: () => [] };
 let tor = null;
-try { tor = require('./tor'); } catch (e) { console.warn('Tor não disponível:', e.message); }
+try { tor = require('./tor.js'); } catch (e) { console.warn('Tor não disponível:', e.message); }
+if (!tor) tor = { iniciarTor: async () => ({ ativo: false, conectado: false }), garantirTor: async () => ({ ativo: false, conectado: false }), obterStatus: async () => ({ ativo: false, conectado: false }), obterIpTor: async () => '', pararTor: () => ({ ok: false }), fetchTor: async () => '', iniciarWatchdog: () => {}, torPronto: async () => false, SOCKS_PORT: 9050 };
 let pc = null; try { pc = require('./pc'); } catch (e) { console.warn('PC não disponível:', e.message); }
 if (!pc) pc = { /* stub */ };
 // Núcleo de agentes, memória, projetos, autonomia e previsões (módulos sem dependências).
