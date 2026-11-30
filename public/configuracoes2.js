@@ -15,7 +15,7 @@ const T = window.Trabalho;
   }
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  let settings = { elevenlabs: [], gemini: '', openai: '', anthropic: '', agnes: '', cloudflareToken: '', cloudflareAccountId: '', tema: '', cor: '#b9a2ff', homeAssistant: { url: '', token: '' }, voicestudio: { ativo: false, url: 'http://127.0.0.1:3900', chave: 'local', voz: 'default', modelo: 'tts-1', formato: 'mp3', modo: 'rapido', passos: 16, velocidade: 1.05 }, porcupine: { ativo: false, accessKey: '', phrase: 'Furana', sensitivities: 0.5, modelo: '' }, sherpaonnx: { ativo: false, modeloDir: '', keywords: 'furana', numThreads: 2, threshold: 0.25 } };
+  let settings = { elevenlabs: [], gemini: '', openai: '', anthropic: '', agnes: '', cloudflareToken: '', cloudflareAccountId: '', tema: '', cor: '#b9a2ff', homeAssistant: { url: '', token: '' }, voicestudio: { ativo: false, url: 'http://127.0.0.1:3900', chave: 'local', voz: 'default', modelo: 'tts-1', formato: 'mp3', modo: 'rapido', passos: 16, velocidade: 1.05 }, porcupine: { ativo: false, accessKey: '', phrase: 'Furana', sensitivities: 0.5, modelo: '' }, sherpaonnx: { ativo: false, modeloDir: '', keywords: 'furana', numThreads: 2, threshold: 0.25 }, discord: { ativo: false, token: '', prefixo: '!furana ', canalId: '', status: { conectado: false, tag: '', erro: '' } } };
   let dirty = false, ultimaMudancaModeloEm = 0, timerAutoSave = null;
   let secaoSel = 'aparencia';
   try { secaoSel = localStorage.getItem('furana-cfg-secao') || 'aparencia'; } catch {}
@@ -248,6 +248,8 @@ const T = window.Trabalho;
       </div>`;
 
     const cfgHA = Object.assign({ url: '', token: '' }, settings.homeAssistant || {});
+    const cfgDiscord = Object.assign({ ativo: false, token: '', prefixo: '!furana ', canalId: '' }, settings.discord || {});
+    const stDiscord = Object.assign({ conectado: false, tag: '', erro: '' }, (settings.discord && settings.discord.status) || {});
     const cfgWw = Object.assign({ ativo: false, modelos: ['hey_jarvis'], limiar: 0.5, python: '', framework: 'onnx', dispositivo: '' }, settings.wakeword || {});
     const cfgVs = Object.assign({ ativo: false, url: 'http://127.0.0.1:3900', chave: 'local', voz: 'default', modelo: 'tts-1', formato: 'mp3', modo: 'rapido', passos: 16, velocidade: 1.05 }, settings.voicestudio || {});
     const ha = { entidades: [], erro: '' };
@@ -440,6 +442,32 @@ const T = window.Trabalho;
           </div>
         `)}
 
+        ${card('Discord — bot individual', br('discord', 18), `
+          <p class="cfg-help">Cada pessoa usa o <b>próprio bot</b>. Crie um aplicativo em <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">discord.com/developers/applications</a>, abra <b>Bot</b>, ative o <b>Message Content Intent</b>, copie o token e convide o bot para o seu servidor.</p>
+          <label class="cfg-label">Token do bot
+            <div class="cfg-key-row">
+              <input type="password" class="cfg-input" id="cfg-dc-token" placeholder="token do seu bot" value="${esc(cfgDiscord.token || '')}" autocomplete="off" spellcheck="false">
+              <button type="button" class="cfg-eye" id="cfg-dc-eye" title="Mostrar/ocultar" aria-label="Mostrar/ocultar token">${ic('eye')}</button>
+            </div>
+          </label>
+          <label class="cfg-label">Prefixo dos comandos
+            <input type="text" class="cfg-input" id="cfg-dc-prefixo" placeholder="!furana " value="${esc(cfgDiscord.prefixo || '!furana ')}" autocomplete="off" spellcheck="false">
+          </label>
+          <label class="cfg-label">ID do canal (opcional)
+            <input type="text" class="cfg-input" id="cfg-dc-canal" placeholder="Deixe vazio para responder em qualquer canal" value="${esc(cfgDiscord.canalId || '')}" autocomplete="off" spellcheck="false">
+          </label>
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin:6px 0">
+            <input type="checkbox" id="cfg-dc-ativo" ${cfgDiscord.ativo ? 'checked' : ''} style="width:auto;margin:0">
+            <span>Ativar bot do Discord</span>
+          </label>
+          <div class="cfg-ext-actions">
+            <button type="button" class="btn pri" id="cfg-dc-salvar">${ic('save')} Salvar e conectar</button>
+            <button type="button" class="btn" id="cfg-dc-parar">${ic('circle-x')} Desconectar</button>
+            <span class="cfg-help cfg-ext-status" id="cfg-dc-status" style="color:${stDiscord.conectado ? 'var(--vd)' : (stDiscord.erro ? 'var(--vm)' : 'var(--mu)')}">${esc(stDiscord.conectado ? 'Conectado como ' + (stDiscord.tag || 'bot') : (stDiscord.erro || (cfgDiscord.ativo ? 'Desconectado' : 'Bot desativado')))}</span>
+          </div>
+          <p class="cfg-help" style="margin:8px 0 0">No convite, use os escopos <code>bot</code> e <code>applications.commands</code>. O bot responde a mensagens com o prefixo ou que mencionem ele.</p>
+        `)}
+
         ${card('Picovoice Porcupine — wake word "Furana"', br('picovoice', 18), `
           <p class="cfg-help">Wake word customizado via <b>Picovoice Porcupine</b> (treina "Furana" de verdade). Requer uma <b>Access Key gratuita</b> de <a href="https://console.picovoice.ai/" target="_blank" rel="noopener">console.picovoice.ai</a>.</p>
           <label class="cfg-label">Access Key do Picovoice
@@ -576,6 +604,53 @@ const T = window.Trabalho;
     });
     // olho do Home Assistant
     ligarOlho(root.querySelector('#cfg-ha-eye'), root.querySelector('#cfg-ha-token'));
+
+    // Discord — bot individual
+    ligarOlho(root.querySelector('#cfg-dc-eye'), root.querySelector('#cfg-dc-token'));
+    const bDcSalvar = root.querySelector('#cfg-dc-salvar');
+    const bDcParar = root.querySelector('#cfg-dc-parar');
+    const dcStatus = root.querySelector('#cfg-dc-status');
+    if (bDcSalvar) bDcSalvar.onclick = async () => {
+      const token = root.querySelector('#cfg-dc-token')?.value.trim() || '';
+      const prefixo = root.querySelector('#cfg-dc-prefixo')?.value.trim() || '!furana ';
+      const canalId = root.querySelector('#cfg-dc-canal')?.value.trim() || '';
+      const ativo = Boolean(root.querySelector('#cfg-dc-ativo')?.checked);
+      bDcSalvar.disabled = true;
+      if (dcStatus) { dcStatus.textContent = ativo ? 'Conectando…' : 'Salvando…'; dcStatus.style.color = 'var(--mu)'; }
+      try {
+        const r = await fetch('/api/settings', {
+          method: 'PUT', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ discord: { ativo, token, prefixo, canalId } }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'falha ' + r.status);
+        const st = (j.discord && j.discord.status) || {};
+        settings.discord = Object.assign({}, settings.discord, { ativo, token, prefixo, canalId, status: st });
+        if (dcStatus) {
+          dcStatus.textContent = st.conectado ? 'Conectado como ' + (st.tag || 'bot') : (st.erro || (ativo ? 'Desconectado' : 'Bot desativado.'));
+          dcStatus.style.color = st.conectado ? 'var(--vd)' : (st.erro ? 'var(--vm)' : 'var(--mu)');
+        }
+      } catch (e) {
+        if (dcStatus) { dcStatus.textContent = 'Erro: ' + e.message; dcStatus.style.color = 'var(--vm)'; }
+      } finally {
+        bDcSalvar.disabled = false;
+      }
+    };
+    if (bDcParar) bDcParar.onclick = async () => {
+      bDcParar.disabled = true;
+      if (dcStatus) { dcStatus.textContent = 'Desconectando…'; dcStatus.style.color = 'var(--mu)'; }
+      try {
+        const r = await fetch('/api/discord/parar', { method: 'POST' });
+        const st = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(st.error || 'falha ' + r.status);
+        settings.discord = Object.assign({}, settings.discord, { status: st });
+        if (dcStatus) { dcStatus.textContent = 'Bot desconectado.'; dcStatus.style.color = 'var(--mu)'; }
+      } catch (e) {
+        if (dcStatus) { dcStatus.textContent = 'Erro: ' + e.message; dcStatus.style.color = 'var(--vm)'; }
+      } finally {
+        bDcParar.disabled = false;
+      }
+    };
 
     function sincronizarCamposDoDOM(rEl) {
       if (!rEl) return;

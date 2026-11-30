@@ -1,15 +1,53 @@
-// Furana — bot do Discord. Ativado quando DISCORD_BOT_TOKEN estiver no .env.
-// Mensagens que comecem com o prefixo (padrão "!furana ") ou que mencionem o bot são respondidas pela Furana.
-module.exports = function iniciarDiscord(chat) {
-  const token = process.env.DISCORD_BOT_TOKEN;
-  if (!token) return;
-  let Discord;
-  try { Discord = require('discord.js'); } catch (e) { console.log('⚠ discord.js não instalado; bot do Discord desativado.'); return; }
-  const { Client, GatewayIntentBits, PermissionFlagsBits, ChannelType } = Discord;
-  const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] });
-  const prefixo = process.env.DISCORD_PREFIX || '!furana ';
-  const canalPermitido = process.env.DISCORD_CHANNEL_ID || '';
-  client.on('ready', () => console.log(`Discord: bot conectado como ${client.user.tag}`));
+// Furana — bot do Discord. Cada instalação usa o próprio bot/token, configurado em Configurações → Integrações.
+// Mensagens com o prefixo (padrão "!furana ") ou que mencionem o bot são respondidas pela Furana.
+let cliente = null;
+let conectado = false;
+let tag = '';
+let erro = null;
+let configAtual = { ativo: false, token: '', prefixo: '!furana ', canalId: '' };
+let iniciando = null;
+
+function status() {
+  return {
+    ativo: Boolean(cliente),
+    conectado,
+    tag: tag || '',
+    erro: erro || '',
+    prefixo: configAtual.prefixo,
+    canalId: configAtual.canalId,
+  };
+}
+
+async function parar() {
+  const c = cliente;
+  cliente = null;
+  conectado = false;
+  tag = '';
+  erro = null;
+  if (c) { try { await c.destroy(); } catch {} }
+}
+
+async function iniciar(config = {}, chat) {
+  if (iniciando) { try { await iniciando; } catch {} }
+  const tarefa = (async () => {
+    configAtual = {
+      ativo: config.ativo !== false,
+      token: String(config.token || '').trim(),
+      prefixo: String(config.prefixo || '!furana ').trim() || '!furana ',
+      canalId: String(config.canalId || '').trim(),
+    };
+    if (!configAtual.prefixo.endsWith(' ')) configAtual.prefixo += ' ';
+    await parar();
+    erro = null;
+    if (!configAtual.ativo) return status();
+    if (!configAtual.token) { erro = 'Token do bot não configurado.'; return status(); }
+    let Discord;
+    try { Discord = require('discord.js'); } catch (e) { erro = 'discord.js não instalado.'; return status(); }
+    const { Client, GatewayIntentBits, PermissionFlagsBits, ChannelType } = Discord;
+    const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] });
+    cliente = client;
+    const prefixo = configAtual.prefixo;
+    const canalPermitido = configAtual.canalId;
   client.on('messageCreate', async (msg) => {
     if (msg.author.bot) return;
     if (canalPermitido && msg.channel.id !== canalPermitido) return;
@@ -151,5 +189,40 @@ module.exports = function iniciarDiscord(chat) {
     await say('✅ Servidor configurado! Cargos, categorias, canais e permissões criados.');
   }
 
-  client.login(token).catch(e => console.log('⚠ Discord: falha no login:', e?.message || e, '| Se for "Used disallowed intents", ative o "Message Content Intent" no Discord Developer Portal (Bot → Privileged Gateway Intents).'));
-};
+    await new Promise((resolve) => {
+      let pronto = false;
+      const fim = (e) => {
+        if (pronto) return;
+        pronto = true;
+        if (e) {
+          erro = e?.message || String(e);
+          if (cliente === client) cliente = null;
+          conectado = false;
+          try { client.destroy(); } catch {}
+        }
+        resolve();
+      };
+      const limite = setTimeout(() => fim(new Error('Tempo esgotado ao conectar ao Discord.')), 15000);
+      limite.unref?.();
+      client.once('ready', () => {
+        clearTimeout(limite);
+        if (cliente !== client) { try { client.destroy(); } catch {}; fim(); return; }
+        conectado = true;
+        tag = client.user?.tag || '';
+        erro = null;
+        console.log(`Discord: bot conectado como ${tag}`);
+        fim();
+      });
+      client.once('error', (e) => { clearTimeout(limite); fim(e); });
+      client.login(configAtual.token).catch((e) => {
+        clearTimeout(limite);
+        fim(new Error(e?.message || 'Falha no login. Se for "Used disallowed intents", ative o "Message Content Intent" no Discord Developer Portal.'));
+      });
+    });
+    return status();
+  })();
+  iniciando = tarefa;
+  try { return await tarefa; } finally { if (iniciando === tarefa) iniciando = null; }
+}
+
+module.exports = { iniciar, parar, status };

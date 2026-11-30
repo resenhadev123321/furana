@@ -31,6 +31,8 @@ if (!obs) obs = { estado: () => ({ conectado: false }), lerNotasDoCofre: () => [
 let tor = null;
 try { tor = require('./tor.js'); } catch (e) { console.warn('Tor não disponível:', e.message); }
 if (!tor) tor = { iniciarTor: async () => ({ ativo: false, conectado: false }), garantirTor: async () => ({ ativo: false, conectado: false }), obterStatus: async () => ({ ativo: false, conectado: false }), obterIpTor: async () => '', pararTor: () => ({ ok: false }), fetchTor: async () => '', iniciarWatchdog: () => {}, torPronto: async () => false, SOCKS_PORT: 9050 };
+let discordBot = null;
+try { discordBot = require('./discord.js'); } catch (e) { console.warn('Discord não disponível:', e.message); }
 let pc = null; try { pc = require('./pc'); } catch (e) { console.warn('PC não disponível:', e.message); }
 if (!pc) pc = { /* stub */ };
 // Núcleo de agentes, memória, projetos, autonomia e previsões (módulos sem dependências).
@@ -698,6 +700,18 @@ const xiBloqueada = (op, i) => Math.max(xiBloq.get('all:' + i) || 0, xiBloq.get(
 const SETTINGS_FILE = path.join(path.dirname(DATA_FILE), 'settings.json');
 function lerSettings() { try { return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); } catch { return {}; } }
 function gravarSettings(s) { try { fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true }); fs.writeFileSync(SETTINGS_FILE, JSON.stringify(s, null, 2)); } catch (e) { console.warn('settings: não consegui gravar', e.message); } }
+// Configuração do bot do Discord. Cada instalação pode usar o próprio bot; o .env fica como fallback legado.
+function configDiscord() {
+  const ss = lerSettings();
+  const d = (ss.discord && typeof ss.discord === 'object') ? ss.discord : {};
+  const token = d.token !== undefined ? String(d.token || '').trim() : String(process.env.DISCORD_BOT_TOKEN || '').trim();
+  let prefixo = d.prefixo !== undefined ? String(d.prefixo || '').trim() : String(process.env.DISCORD_PREFIX || '').trim();
+  if (!prefixo) prefixo = '!furana ';
+  if (!prefixo.endsWith(' ')) prefixo += ' ';
+  const canalId = d.canalId !== undefined ? String(d.canalId || '').trim() : String(process.env.DISCORD_CHANNEL_ID || '').trim();
+  const ativo = d.ativo !== undefined ? Boolean(d.ativo) : Boolean(token);
+  return { ativo, token, prefixo, canalId };
+}
 // Aplica settings.json sobre process.env (tem prioridade sobre o .env) e recalcula as chaves do ElevenLabs.
 function recalcXIKeys() {
   const s = lerSettings();
@@ -2242,6 +2256,8 @@ const servidor = http.createServer(async (req, res) => {
       if (req.method === 'GET') {
         const xi = XI_KEYS.filter(Boolean);
         const ss = lerSettings();
+        const dc = configDiscord();
+        const dcStatus = discordBot ? discordBot.status() : { ativo: false, conectado: false, tag: '', erro: 'Discord indisponível' };
         return send(res, 200, {
           elevenlabs: xi.length ? xi : (XI_KEY ? [XI_KEY] : []),
           gemini: ss.gemini || process.env.GEMINI_API_KEY || '',
@@ -2268,6 +2284,7 @@ const servidor = http.createServer(async (req, res) => {
           voicestudio: Object.assign({ ...voicestudio.PADRAO, modo: 'rapido', passos: 16 }, ss.voicestudio || {}),
           porcupine: Object.assign({ ativo: false, accessKey: '', phrase: 'Furana', sensitivities: 0.5, modelo: '' }, ss.porcupine || {}),
           sherpaonnx: Object.assign({ ativo: false, modeloDir: '', keywords: 'furana', numThreads: 2, threshold: 0.25 }, ss.sherpaonnx || {}),
+          discord: { ativo: dc.ativo, token: dc.token, prefixo: dc.prefixo, canalId: dc.canalId, status: dcStatus },
         });
       }
       if (req.method === 'PUT') {
@@ -2353,8 +2370,20 @@ const servidor = http.createServer(async (req, res) => {
         }
         if (b.iniciarEmSegundoPlano !== undefined) s.iniciarEmSegundoPlano = Boolean(b.iniciarEmSegundoPlano);
         if (b.abrirJanelaAoIniciar !== undefined) s.abrirJanelaAoIniciar = Boolean(b.abrirJanelaAoIniciar);
+        if (b.discord && typeof b.discord === 'object') {
+          const atual = (s.discord && typeof s.discord === 'object') ? s.discord : {};
+          s.discord = {
+            ativo: b.discord.ativo !== undefined ? Boolean(b.discord.ativo) : atual.ativo !== false,
+            token: b.discord.token !== undefined ? String(b.discord.token || '').trim() : String(atual.token || ''),
+            prefixo: b.discord.prefixo !== undefined ? String(b.discord.prefixo || '').trim() : String(atual.prefixo || '!furana '),
+            canalId: b.discord.canalId !== undefined ? String(b.discord.canalId || '').trim() : String(atual.canalId || ''),
+          };
+        }
         gravarSettings(s);
         recalcXIKeys();
+        if (b.discord && discordBot) {
+          try { await discordBot.iniciar(configDiscord(), chat); } catch (e) { console.warn('Discord:', e?.message || e); }
+        }
         if (b.homeAssistant) casaCache.em = 0; // endereço/token mudou: relê as entidades
         // atualiza o .env também (para persistência entre reinstalações)
         try {
@@ -2384,7 +2413,7 @@ const servidor = http.createServer(async (req, res) => {
         } catch (e) { console.warn('settings: não consegui atualizar .env', e.message); }
         const ss = lerSettings();
         return send(res, 200, { ok: true, elevenlabs: XI_KEYS.filter(Boolean), gemini: ss.gemini || process.env.GEMINI_API_KEY || '', openai: ss.openai || process.env.OPENAI_API_KEY || '', anthropic: ss.anthropic || process.env.ANTHROPIC_API_KEY || '', agnes: ss.agnes || process.env.AGNES_API_KEY || '', cloudflareToken: ss.cloudflareToken || process.env.CLOUDFLARE_API_TOKEN || '', cloudflareAccountId: ss.cloudflareAccountId || process.env.CLOUDFLARE_ACCOUNT_ID || '', provedoresExternos: provedoresExternos.listar(), cor: (ss.cor || ''), personalidade: ss.personalidade || 'furana', modelosPreferidos: ss.modelosPreferidos || [], modeloAtivoChat: ss.modeloAtivoChat || '', iniciarEmSegundoPlano: Boolean(ss.iniciarEmSegundoPlano),
-          abrirJanelaAoIniciar: ss.abrirJanelaAoIniciar === undefined ? true : Boolean(ss.abrirJanelaAoIniciar), homeAssistant: { url: (ss.homeAssistant && ss.homeAssistant.url) || '', token: (ss.homeAssistant && ss.homeAssistant.token) || '' }, voicestudio: Object.assign({ ...voicestudio.PADRAO, modo: 'rapido', passos: 16 }, ss.voicestudio || {}), porcupine: Object.assign({ ativo: false, accessKey: '', phrase: 'Furana', sensitivities: 0.5, modelo: '' }, ss.porcupine || {}), sherpaonnx: Object.assign({ ativo: false, modeloDir: '', keywords: 'furana', numThreads: 2, threshold: 0.25 }, ss.sherpaonnx || {}) });
+          abrirJanelaAoIniciar: ss.abrirJanelaAoIniciar === undefined ? true : Boolean(ss.abrirJanelaAoIniciar), homeAssistant: { url: (ss.homeAssistant && ss.homeAssistant.url) || '', token: (ss.homeAssistant && ss.homeAssistant.token) || '' }, voicestudio: Object.assign({ ...voicestudio.PADRAO, modo: 'rapido', passos: 16 }, ss.voicestudio || {}), porcupine: Object.assign({ ativo: false, accessKey: '', phrase: 'Furana', sensitivities: 0.5, modelo: '' }, ss.porcupine || {}), sherpaonnx: Object.assign({ ativo: false, modeloDir: '', keywords: 'furana', numThreads: 2, threshold: 0.25 }, ss.sherpaonnx || {}), discord: Object.assign(configDiscord(), { status: discordBot ? discordBot.status() : { ativo: false, conectado: false, tag: '', erro: 'Discord indisponível' } }) });
       }
       return send(res, 405, { error: 'método não permitido' });
     }
@@ -3005,6 +3034,17 @@ const servidor = http.createServer(async (req, res) => {
     }
     if (url === '/api/obsidian/notas') { const e = obs.estado(); return send(res, 200, { conectado: e.conectado, notas: obs.lerNotasDoCofre() }); }
     if (url === '/api/globe/open' && req.method === 'POST') { if (acoesDesktop.abrirGlobo) acoesDesktop.abrirGlobo(); return send(res, 200, { ok: true, url: `http://127.0.0.1:${GLOBE_PORT}` }); }
+    if (url === '/api/discord/status') { return send(res, 200, discordBot ? discordBot.status() : { ativo: false, conectado: false, tag: '', erro: 'Discord indisponível' }); }
+    if (req.method === 'POST' && url === '/api/discord/reiniciar') {
+      if (!discordBot) return send(res, 503, { error: 'Discord indisponível' });
+      try { return send(res, 200, await discordBot.iniciar(configDiscord(), chat)); }
+      catch (e) { return send(res, 500, { error: e?.message || String(e) }); }
+    }
+    if (req.method === 'POST' && url === '/api/discord/parar') {
+      if (!discordBot) return send(res, 503, { error: 'Discord indisponível' });
+      try { await discordBot.parar(); return send(res, 200, discordBot.status()); }
+      catch (e) { return send(res, 500, { error: e?.message || String(e) }); }
+    }
     if (url === '/api/tor/status') { return send(res, 200, tor ? await tor.obterStatus() : { conectado: false, erro: 'Tor indisponível' }); }
     if (req.method === 'POST' && url === '/api/tor/start') { return send(res, 200, tor ? await tor.garantirTor() : { conectado: false, erro: 'Tor indisponível' }); }
     if (req.method === 'POST' && url === '/api/tor/stop') { return send(res, 200, tor ? tor.pararTor() : { ok: false, erro: 'Tor indisponível' }); }
@@ -3064,8 +3104,11 @@ const servidor = http.createServer(async (req, res) => {
   await (inicioProm = ensureOpenCode());
   atualizarModelosDescobertos().catch(() => {});
   setInterval(() => { atualizarModelosDescobertos().catch(() => {}); }, 5 * 60e3).unref?.();
-  console.log('DEBUG DISCORD_TOKEN=', process.env.DISCORD_BOT_TOKEN ? 'presente' : 'AUSENTE');
-  try { require('./discord')(chat); } catch (e) { console.log('⚠ Discord:', e?.message || e); }
+  if (discordBot) {
+    const dcfg = configDiscord();
+    if (dcfg.ativo && dcfg.token) discordBot.iniciar(dcfg, chat).catch((e) => console.log('Discord:', e?.message || e));
+    else console.log('Discord: bot desativado. Configure o token em Configurações → Integrações.');
+  }
 });
 
 // ---- God's Eye View (globo 3D) com APIs reais ----
