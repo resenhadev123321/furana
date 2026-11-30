@@ -13,18 +13,6 @@ module.exports = function iniciarDiscord(chat) {
   client.on('messageCreate', async (msg) => {
     if (msg.author.bot) return;
     if (canalPermitido && msg.channel.id !== canalPermitido) return;
-    // Gate de acesso: só responde se a mensagem/usuário "tiver" o @cachorro_melo2
-    const temCachorroMelo = (() => {
-      try {
-        if (msg.author && (msg.author.username === 'cachorro_melo2' || String(msg.author.tag || '').startsWith('cachorro_melo2'))) return true;
-        if (msg.mentions && msg.mentions.users && msg.mentions.users.some(u => u.username === 'cachorro_melo2' || String(u.tag || '').startsWith('cachorro_melo2'))) return true;
-        if (msg.mentions && msg.mentions.roles && msg.mentions.roles.some(r => String(r.name || '').toLowerCase() === 'cachorro_melo2')) return true;
-        if (msg.member && msg.member.roles && msg.member.roles.cache && msg.member.roles.cache.some(r => String(r.name || '').toLowerCase() === 'cachorro_melo2')) return true;
-        if (typeof msg.content === 'string' && msg.content.toLowerCase().includes('@cachorro_melo2')) return true;
-      } catch (e) {}
-      return false;
-    })();
-    if (!temCachorroMelo) { console.log('Discord: ignorado (sem @cachorro_melo2)'); return; }
     console.log('Discord MSG:', JSON.stringify(msg.content), 'from', msg.author.tag, 'channel', msg.channel.id);
     let texto = null;
     if (msg.content.startsWith(prefixo)) texto = msg.content.slice(prefixo.length).trim();
