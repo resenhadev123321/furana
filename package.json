@@ -1,6 +1,6 @@
 {
   "name": "furana",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "private": true,
   "description": "Furana assistente de voz para desktop, sobre o OpenCode",
   "scripts": {
