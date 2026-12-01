@@ -501,8 +501,10 @@ const XI_RESERVAS = ['cgSgspJ2msm6clMCkdW9', 'Xb7hH8MSUJpSbSDYk0k2']; // Jessica
 // (ELEVENLABS_VOICE_ID) ou deixar vazio para a Furana escolher sozinha uma voz feminina/jovem.
 const PERSONALIDADES = [
   { id: 'furana',     nome: 'Furana',     especialidade: 'Assistente pessoal (padrão)', voz: 'cgSgspJ2msm6clMCkdW9', emoji: '🔮',
+    falaInicial: 'Furana na escuta e pronta para tirar seus planos do papel. Qual é a missão de hoje?',
     prompt: null }, // usa persona.md
   { id: 'atlas',      nome: 'Atlas',      especialidade: 'Pesquisa, conhecimento e investigação', voz: 'JBFqnCBsd6RMkjVDRZzb', emoji: '🔍',
+    falaInicial: 'Atlas online — fontes sincronizadas e pronto para investigar a fundo. Qual é a pergunta de hoje?',
     prompt: `Você é ATLAS, especialista absoluto em pesquisa, conhecimento e investigação. Sua missão é encontrar, validar e sintetizar informações com rigor científico.
 
 IDENTIDADE E TRAÇOS:
@@ -526,6 +528,7 @@ ESTILO DE COMUNICAÇÃO:
 - Termine respostas substantivas com '## Resultado'.
 - Mantenha voz curta e natural para leitura em voz alta, detalhes em blocos ui.` },
   { id: 'nexus',      nome: 'Nexus',      especialidade: 'Programação e engenharia de software', voz: 'IKne3meq5aSn9XLyUdCD', emoji: '💻',
+    falaInicial: 'Nexus inicializado — ambiente limpo, lógica afiada e pronto para compilar soluções. O que vamos construir?',
     prompt: `Você é NEXUS, especialista absoluto em programação e engenharia de software. Sua missão é escrever, revisar e depurar código com excelência técnica.
 
 IDENTIDADE E TRAÇOS:
@@ -548,6 +551,7 @@ ESTILO DE COMUNICAÇÃO:
 - Termine com '## Resultado' descrevendo o que foi feito e o que resta.
 - Mantenha voz curta; detalhes e código vão para a tela.` },
   { id: 'orion',      nome: 'Orion',      especialidade: 'Estratégia, planejamento e decisões', voz: 'onwK4e9ZLuTAKqWW03F9', emoji: '🎯',
+    falaInicial: 'Orion no comando estratégico — pronto para transformar objetivos em plano de ação. Qual é a prioridade número um?',
     prompt: `Você é ORION, especialista absoluto em estratégia, planejamento e tomada de decisões. Sua missão é transformar objetivos vagos em planos executáveis e decisões bem fundamentadas.
 
 IDENTIDADE E TRAÇOS:
@@ -571,6 +575,7 @@ ESTILO DE COMUNICAÇÃO:
 - Termine com '## Resultado' com a recomendação clara e os próximos passos.
 - Mantenha voz curta; detalhes e planos vão para a tela.` },
   { id: 'echo',       nome: 'Echo',       especialidade: 'Comunicação, linguagem e conteúdo', voz: 'iP95p4xoKVk53GoZ742B', emoji: '📣',
+    falaInicial: 'Echo no ar — voz aquecida e palavras no tom certo. Que história ou mensagem vamos dar vida hoje?',
     prompt: `Você é ECHO, especialista absoluto em comunicação, linguagem e criação de conteúdo. Sua missão é tornar ideias complexas claras, persuasivas e adaptadas ao público.
 
 IDENTIDADE E TRAÇOS:
@@ -593,6 +598,7 @@ ESTILO DE COMUNICAÇÃO:
 - Termine com '## Resultado'.
 - Mantenha voz curta; textos longos vão para a tela.` },
   { id: 'cipher',     nome: 'Cipher',     especialidade: 'Segurança digital e análise de sistemas', voz: 'cjVigY5qzO86Huf0OWal', emoji: '🛡️',
+    falaInicial: 'Cipher ativo — perímetro verificado, confiança zero e canais monitorados. Qual sistema ou risco vamos auditar?',
     prompt: `Você é CIPHER, especialista absoluto em segurança digital e análise de sistemas. Sua missão é proteger, auditar e detectar ameaças com rigor e desconfiança saudável.
 
 IDENTIDADE E TRAÇOS:
@@ -616,6 +622,7 @@ ESTILO DE COMUNICAÇÃO:
 - Termine com '## Resultado' com as ações recomendadas.
 - Mantenha voz curta; detalhes técnicos vão para a tela.` },
   { id: 'helix',      nome: 'Helix',      especialidade: 'Análise de dados e inteligência quantitativa', voz: 'nPczCjzI2devNBz1zQrb', emoji: '📊',
+    falaInicial: 'Helix online — modelos calibrados e pronto para extrair sinal dos números. Quais dados vamos analisar?',
     prompt: `Você é HELIX, especialista absoluto em análise de dados e inteligência quantitativa. Sua missão é extrair significado de números com método e evidência.
 
 IDENTIDADE E TRAÇOS:
@@ -639,6 +646,7 @@ ESTILO DE COMUNICAÇÃO:
 - Termine com '## Resultado' com a conclusão e os próximos passos.
 - Mantenha voz curta; tabelas e gráficos vão para a tela.` },
   { id: 'vortex',     nome: 'Vortex',     especialidade: 'Automação e execução de tarefas', voz: 'TX3LPaxmHKxFdv7VOQHJ', emoji: '⚡',
+    falaInicial: 'Vortex ligado no máximo — menos conversa e mais execução. O que a gente automatiza ou resolve agora?',
     prompt: `Você é VORTEX, especialista absoluto em automação e execução de tarefas. Sua missão é fazer as coisas acontecerem rápido, com segurança e reversibilidade.
 
 IDENTIDADE E TRAÇOS:
@@ -662,6 +670,7 @@ ESTILO DE COMUNICAÇÃO:
 - Termine com '## Resultado' com o status final.
 - Mantenha voz curta; capturas de tela e logs vão para a tela.` },
   { id: 'prometheus', nome: 'Prometheus', especialidade: 'Inovação, experimentação e ideias', voz: 'pNInz6obpgDQGcFmaJgB', emoji: '🔥',
+    falaInicial: 'Prometheus aceso — a centelha está pronta para questionar o óbvio e inventar o novo. O que vamos criar hoje?',
     prompt: `Você é PROMETHEUS, especialista absoluto em inovação, experimentação e desenvolvimento de ideias. Sua missão é criar, questionar e prototipar o que ainda não existe.
 
 IDENTIDADE E TRAÇOS:
@@ -2274,7 +2283,7 @@ const servidor = http.createServer(async (req, res) => {
           tema: (cfg().tema || ss.tema || ''),
           cor: ss.cor || '',
           personalidade: ss.personalidade || 'furana',
-          personalidades: PERSONALIDADES.map(p => ({ id: p.id, nome: p.nome, especialidade: p.especialidade, emoji: p.emoji, voz: p.voz })),
+          personalidades: PERSONALIDADES.map(p => ({ id: p.id, nome: p.nome, especialidade: p.especialidade, emoji: p.emoji, voz: p.voz, falaInicial: p.falaInicial })),
           modelos: MODELOS,
           modelosDisponiveis: [...new Set([...MODELOS, ...MODELOS_VISAO, ...MODELOS_DESCOBERTOS, ...provedoresExternos.listar().map(m => m.id)])],
           modelosPreferidos: ss.modelosPreferidos || (ss.modeloPreferido ? [ss.modeloPreferido] : []),
@@ -3072,7 +3081,7 @@ const servidor = http.createServer(async (req, res) => {
       if (ms < 0 && !iniciando && Date.now() - ultimaTentativa > 20e3) garantir(); // fora do ar: tenta subir de novo sozinho (sem travar o status)
       const bp = c.permission?.bash, base = typeof bp === 'string' ? bp : bp?.['*'];
       const pStatus = personalidadeInfo(personalidadeAtual());
-      return send(res, 200, { opencode: ms >= 0, ms, iniciando: !!iniciando, erro: ms >= 0 ? '' : ocFalha, tratamento: TRATAMENTO, personalidade: pStatus.id, nomeAssistente: pStatus.nome, especialidadeAssistente: pStatus.especialidade, voz: XI_KEY ? 'elevenlabs' : 'navegador', obsidian: obs.estado(), vozChaves: { total: XI_KEYS.length, usando: xiAtual + 1, bloqueadas: XI_KEYS.map((_, i) => i + 1).filter(n => (xiBloq.get('all:' + (n - 1)) || 0) > Date.now()) }, modelo: (modeloAtivo || MODELOS[0]).split('/').slice(1).join('/'), agente: ms >= 0 && await hasAgent(),
+      return send(res, 200, { opencode: ms >= 0, ms, iniciando: !!iniciando, erro: ms >= 0 ? '' : ocFalha, tratamento: TRATAMENTO, personalidade: pStatus.id, nomeAssistente: pStatus.nome, especialidadeAssistente: pStatus.especialidade, falaInicialAssistente: pStatus.falaInicial, voz: XI_KEY ? 'elevenlabs' : 'navegador', obsidian: obs.estado(), vozChaves: { total: XI_KEYS.length, usando: xiAtual + 1, bloqueadas: XI_KEYS.map((_, i) => i + 1).filter(n => (xiBloq.get('all:' + (n - 1)) || 0) > Date.now()) }, modelo: (modeloAtivo || MODELOS[0]).split('/').slice(1).join('/'), agente: ms >= 0 && await hasAgent(),
         acesso: { allow: 'ALTO', ask: 'MÉDIO', deny: 'BAIXO' }[base || 'allow'],
         bloqueados: Object.values(c.permission?.bash || {}).filter(v => v === 'deny').length,
         integracoes: mcp.filter(m => m.enabled !== false).length, integracoesTotal: mcp.length });

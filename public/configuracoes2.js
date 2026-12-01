@@ -294,7 +294,7 @@ const T = window.Trabalho;
               <label class="cfg-pers ${settings.personalidade === p.id ? 'on' : ''}">
                 <input type="radio" name="cfg-pers" value="${esc(p.id)}" ${settings.personalidade === p.id ? 'checked' : ''}>
                 <span class="cfg-pers-emoji">${I.persona(p.id)}</span>
-                <span class="cfg-pers-info"><b>${esc(p.nome)}</b><small>${esc(p.especialidade)}</small></span>
+                <span class="cfg-pers-info"><b>${esc(p.nome)}</b><small>${esc(p.especialidade)}</small>${p.falaInicial ? `<small class="cfg-pers-fala" style="display:block;margin-top:3px;opacity:.75;font-style:italic">“${esc(p.falaInicial)}”</small>` : ''}</span>
                 <span class="cfg-pers-voz">voz dedicada</span>
               </label>
             `).join('')}
@@ -586,6 +586,7 @@ const T = window.Trabalho;
           });
           const st = root.querySelector('#cfg-status');
           if (st) { st.textContent = `✓ Assistente ativo: ${pObj?.nome || inp.value}`; st.style.color = 'var(--vd)'; }
+          if (typeof window.saudarPersonalidade === 'function') window.saudarPersonalidade(inp.value);
         } catch {}
       };
     });

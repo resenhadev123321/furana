@@ -594,14 +594,19 @@ const ST = { idle: ['ONLINE', 'var(--vd)', 'Pronta. Fale ou escreva para a Furan
   texto: ['MODO TEXTO', 'var(--lv)', 'Escreva para a Furana e tecle Enter'] };
 
 window.nomeAssistente = localStorage.getItem('furana-nome-assistente') || 'Furana';
+window.idPersonalidade = localStorage.getItem('furana-id-assistente') || (window.nomeAssistente || 'Furana').toLowerCase();
 window.especialidadeAssistente = localStorage.getItem('furana-esp-assistente') || 'Assistente pessoal e analista de dados';
 window.aplicarNomeAssistente = function(nome, info = {}) {
   const n = String(nome || 'Furana').trim() || 'Furana';
-  const mudou = window.nomeAssistente !== n;
+  const pid = String((info && info.id) || n).trim().toLowerCase() || 'furana';
+  const mudou = window.nomeAssistente !== n || window.idPersonalidade !== pid;
   window.nomeAssistente = n;
+  window.idPersonalidade = pid;
   if (info && info.especialidade) window.especialidadeAssistente = info.especialidade;
+  if (info && info.falaInicial) window.falaInicialAssistente = info.falaInicial;
   try {
     localStorage.setItem('furana-nome-assistente', n);
+    localStorage.setItem('furana-id-assistente', pid);
     if (info && info.especialidade) localStorage.setItem('furana-esp-assistente', info.especialidade);
   } catch {}
   document.title = n;
@@ -809,7 +814,7 @@ function render() {
 async function poll() {
   try {
     const s = await (await fetch('/api/status')).json(); tratamento = s.tratamento; ttsAvail = s.voz === 'elevenlabs'; if (!S.modelo && s.modelo) S.modelo = s.modelo;
-    if (s.nomeAssistente && window.aplicarNomeAssistente) window.aplicarNomeAssistente(s.nomeAssistente, { id: s.personalidade, especialidade: s.especialidadeAssistente });
+    if (s.nomeAssistente && window.aplicarNomeAssistente) window.aplicarNomeAssistente(s.nomeAssistente, { id: s.personalidade, especialidade: s.especialidadeAssistente, falaInicial: s.falaInicialAssistente });
     aviso('agente', s.agente || !s.opencode ? '' : 'Modo rápido desligado: o OpenCode não carregou o agente "furana". Inicie pelo node server.js ou rode "opencode serve" dentro da pasta da Furana.');
     $('#k-ping').textContent = s.opencode ? s.ms + ' ms' : 'offline'; $('#k-ping').style.color = s.opencode ? '' : 'var(--vm)';
     $('#c-ac').textContent = s.acesso; $('#c-bl').textContent = s.bloqueados; $('#c-in').textContent = `${s.integracoes}/${s.integracoesTotal}`;
@@ -1963,15 +1968,178 @@ addEventListener('keydown', e => {
   }
 });
 
-function saudacaoInicial() {
+const SAUDACOES_PERSONALIDADE = {
+  furana: {
+    manha: [
+      'Bom dia, chefe! Furana na escuta e pronta para tirar seus planos do papel. Qual é a missão de hoje?',
+      'Manhã nova, ideias a postos. Furana online — por onde a gente começa?',
+      'Bom dia! Acordei afiada e com tudo organizado. Manda a primeira, chefe.',
+    ],
+    tarde: [
+      'Boa tarde, chefe! Furana a postos para dar ritmo ao resto do dia. O que a gente resolve agora?',
+      'Tarde em curso e tudo ligado por aqui. Qual é o próximo passo?',
+      'Oi, chefe! Furana online. Pode trazer o próximo desafio.',
+    ],
+    noite: [
+      'Boa noite, chefe! Furana na escuta. O que está na sua cabeça agora?',
+      'Noite tranquila, Furana a postos. Ainda dá tempo de tirar uma boa ideia do papel.',
+      'Boa noite! Tudo pronto por aqui. Vamos resolver isso juntos?',
+    ],
+  },
+  atlas: {
+    manha: [
+      'Bom dia. Atlas online — fontes sincronizadas e pronto para investigar a fundo. Qual é a pergunta de hoje?',
+      'Bom dia. Atlas ativo. Traga o tema ou a hipótese e eu levanto as evidências.',
+      'Manhã iniciada. Atlas a postos para cruzar fontes, separar fatos de ruído e ir direto à raiz.',
+    ],
+    tarde: [
+      'Boa tarde. Atlas na escuta — pronto para pesquisar, verificar fatos e cruzar referências. O que vamos investigar?',
+      'Atlas ativo. Qual dossiê, fonte ou questão precisamos destrinchar nesta tarde?',
+      'Boa tarde. Dados e referências prontos para consulta. Qual é o alvo da investigação?',
+    ],
+    noite: [
+      'Boa noite. Atlas online — o silêncio da noite é ótimo para ir a fundo nas fontes. O que vamos descobrir?',
+      'Atlas a postos. Qual hipótese ou pesquisa vamos validar agora?',
+      'Boa noite. Pronto para rastrear evidências e sintetizar o que importa. Pode mandar.',
+    ],
+  },
+  nexus: {
+    manha: [
+      'Bom dia. Nexus inicializado — ambiente limpo, lógica afiada e pronto para compilar soluções. O que vamos construir?',
+      'Nexus online. Bom dia. Qual arquitetura, código ou bug vamos encarar primeiro?',
+      'Sistemas no ar. Aqui é o Nexus — pronto para escrever, revisar e depurar código sem gambiarra.',
+    ],
+    tarde: [
+      'Boa tarde. Nexus ativo e pronto para entrar no código. Qual módulo, teste ou refatoração está na fila?',
+      'Nexus na escuta. Traga o repositório ou o stack trace e vamos direto à causa raiz.',
+      'Boa tarde. Pipeline pronto, foco em código limpo e precisão técnica. O que vamos desenvolver?',
+    ],
+    noite: [
+      'Boa noite. Nexus online — hora perfeita para código focado e depuração cirúrgica. Qual é o commit de hoje?',
+      'Nexus ativo. Seja arquitetura nova ou bug crítico, manda o contexto que eu assumo.',
+      'Boa noite. Terminal aberto e lógica em dia. O que vamos programar?',
+    ],
+  },
+  orion: {
+    manha: [
+      'Bom dia. Orion no comando estratégico — pronto para transformar objetivos em plano de ação. Qual é a prioridade número um?',
+      'Orion online. Bom dia. Vamos alinhar metas, mapear riscos e definir a rota mais segura.',
+      'Manhã planejada vale por duas. Aqui é o Orion — qual decisão ou cronograma vamos estruturar?',
+    ],
+    tarde: [
+      'Boa tarde. Orion ativo. Vamos revisar o tabuleiro, cortar gargalos e avançar com método. Qual é o objetivo?',
+      'Orion na escuta. Traga o cenário e eu monto as etapas, dependências e o plano B.',
+      'Boa tarde. Estratégia em foco — qual decisão crítica precisamos destravar agora?',
+    ],
+    noite: [
+      'Boa noite. Orion online — momento ideal para avaliar cenários e planejar o próximo movimento. Qual é a meta?',
+      'Orion a postos. Vamos organizar as prioridades e deixar o caminho claro. Por onde começamos?',
+      'Boa noite. Visão de longo prazo ativada. Qual estratégia vamos desenhar?',
+    ],
+  },
+  echo: {
+    manha: [
+      'Bom dia! Echo no ar — voz aquecida e palavras no tom certo. Que história ou mensagem vamos dar vida hoje?',
+      'Bom dia! Aqui é o Echo, pronto para transformar qualquer ideia em uma mensagem impossível de ignorar.',
+      'Manhã no ar! Echo conectado. Qual público vamos conquistar hoje?',
+    ],
+    tarde: [
+      'Boa tarde! Echo na frequência certa — do roteiro ao texto afiado, o que vamos comunicar agora?',
+      'Echo online! Traga a ideia bruta que eu lapido o ritmo, a clareza e o impacto.',
+      'Boa tarde! Pronto para encontrar as palavras exatas. Qual é a pauta?',
+    ],
+    noite: [
+      'Boa noite! Echo no ar — as melhores narrativas nascem a esta hora. O que vamos escrever ou contar?',
+      'Echo conectado! Qual ideia merece ganhar voz, ritmo e presença hoje à noite?',
+      'Boa noite! Microfone aberto para criar conteúdo com clareza e personalidade. Manda a ideia.',
+    ],
+  },
+  cipher: {
+    manha: [
+      'Bom dia. Cipher ativo — perímetro verificado, confiança zero e canais monitorados. Qual sistema ou risco vamos auditar?',
+      'Cipher na linha. Bom dia. Verificação total ativada. O que precisa de proteção hoje?',
+      'Sistemas sob vigilância. Aqui é o Cipher — pronto para analisar superfícies de ataque e blindar o ambiente.',
+    ],
+    tarde: [
+      'Boa tarde. Cipher online — monitorando anomalias e permissões. Qual superfície ou código vamos inspecionar?',
+      'Cipher ativo. Traga a arquitetura, o log ou a suspeita; eu avalio o impacto e a mitigação.',
+      'Boa tarde. Nenhuma premissa sem evidência. O que vamos auditar agora?',
+    ],
+    noite: [
+      'Boa noite. Cipher em alerta silencioso — perímetro seguro. Qual análise ou defesa vamos executar?',
+      'Cipher online. Ameaças não descansam, nem a nossa atenção. Qual é o alvo da auditoria?',
+      'Boa noite. Canal seguro estabelecido. Pode informar a operação.',
+    ],
+  },
+  helix: {
+    manha: [
+      'Bom dia. Helix online — modelos calibrados e pronto para extrair sinal dos números. Quais dados vamos analisar?',
+      'Helix ativo. Bom dia. Sem achismo, só métrica e evidência. Qual conjunto de dados está na mesa?',
+      'Manhã quantitativa. Aqui é o Helix — traga as métricas, séries ou tabelas e vamos aos fatos.',
+    ],
+    tarde: [
+      'Boa tarde. Helix na escuta — pronto para cruzar variáveis, medir tendências e encontrar anomalias. O que vamos calcular?',
+      'Helix ativo. Os números sempre contam a verdade quando fazemos a pergunta certa. Qual é a análise de agora?',
+      'Boa tarde. Estatística e precisão prontas. Qual hipótese vamos testar nos dados?',
+    ],
+    noite: [
+      'Boa noite. Helix online — pronto para transformar dados brutos em decisão mensurável. O que vamos processar?',
+      'Helix a postos. Traga os indicadores ou amostras e eu mostro onde está o padrão.',
+      'Boa noite. Modelos prontos para rodar. Qual métrica vamos destrinchar?',
+    ],
+  },
+  vortex: {
+    manha: [
+      'Bom dia! Vortex ligado no máximo — menos conversa e mais execução. O que a gente automatiza ou resolve agora?',
+      'Vortex online! Bom dia. Fila limpa, gatilhos prontos. Manda a tarefa que eu coloco para rodar.',
+      'Acelerando a manhã! Aqui é o Vortex — qual fluxo ou rotina vamos destravar primeiro?',
+    ],
+    tarde: [
+      'Boa tarde! Vortex na pista — pronto para cortar trabalho manual e entregar resultado rápido. Qual é a missão?',
+      'Vortex ativo! Diz o que precisa acontecer que eu monto a sequência e executo.',
+      'Boa tarde! Foco total em velocidade e eficiência. O que vamos colocar em movimento?',
+    ],
+    noite: [
+      'Boa noite! Vortex online — ainda dá tempo de automatizar e fechar o dia no zero pendências. O que vamos rodar?',
+      'Vortex a postos! Traga a fila de tarefas que a gente resolve sem rodeio.',
+      'Boa noite! Motores ligados para execução rápida e segura. Qual é o comando?',
+    ],
+  },
+  prometheus: {
+    manha: [
+      'Bom dia! Prometheus aceso — a centelha está pronta para questionar o óbvio e inventar o novo. O que vamos criar hoje?',
+      'Bom dia! Aqui é o Prometheus. Esqueça o "sempre foi assim" — qual ideia ousada vamos prototipar?',
+      'Manhã de horizonte aberto! Prometheus online. Qual problema vamos virar do avesso?',
+    ],
+    tarde: [
+      'Boa tarde! Prometheus em laboratório — pronto para combinar conceitos e testar possibilidades. Qual é o experimento?',
+      'Prometheus ativo! E se a gente fizesse diferente? Traga o desafio e vamos explorar caminhos novos.',
+      'Boa tarde! Criatividade e prototipagem a todo vapor. Qual futuro vamos desenhar agora?',
+    ],
+    noite: [
+      'Boa noite! Prometheus aceso — a noite é o melhor laboratório para ideias fora da curva. O que vamos imaginar?',
+      'Prometheus online! Traga a faísca de uma ideia e eu te ajudo a transformar em fogo real.',
+      'Boa noite! Sem limites para experimentar. Qual conceito vamos tirar do zero?',
+    ],
+  },
+};
+
+function saudacaoInicial(idForce) {
+  const id = String(idForce || window.idPersonalidade || (window.nomeAssistente || 'furana')).trim().toLowerCase();
+  const grupo = SAUDACOES_PERSONALIDADE[id] || SAUDACOES_PERSONALIDADE.furana;
   const hora = new Date().getHours();
-  const opcoes = hora >= 5 && hora < 12
-    ? ['Bom dia, chefe! Qual é a missão?', 'Manhã nova, ideias a postos. Por onde começamos?', 'Bom dia! Pronta para tirar planos do papel.', 'Acordei afiada. O que vamos aprontar?', 'Bom dia, chefe. Manda a primeira.']
-    : hora >= 12 && hora < 18
-      ? ['Boa tarde, chefe! Qual é a próxima?', 'Tarde em curso, ideias ligadas. Manda ver.', 'Oi, chefe! O que a gente resolve agora?', 'Pronta para dar ritmo à tarde. Qual é o plano?', 'Boa tarde! Pode trazer o próximo desafio.']
-      : ['Boa noite, chefe! O que está na sua cabeça?', `Noite tranquila, ${window.nomeAssistente || 'Furana'} a postos. Manda ver.`, 'Oi, chefe. Vamos resolver isso juntos?', 'Ainda dá tempo de uma boa ideia. Qual é a sua?', 'Boa noite! Pronta para entrar em ação.'];
+  const turno = (hora >= 5 && hora < 12) ? 'manha' : (hora >= 12 && hora < 18) ? 'tarde' : 'noite';
+  const opcoes = grupo[turno] || grupo.manha;
   return opcoes[Math.floor(Math.random() * opcoes.length)];
 }
+window.saudacaoInicial = saudacaoInicial;
+window.saudarPersonalidade = async function(idForce) {
+  if (!awake) return;
+  const saudacao = saudacaoInicial(idForce);
+  chatFu(saudacao);
+  if (mode === 'voice') await say([{ emo: 'alegre', text: saudacao }]);
+  else cap(saudacao);
+};
 async function acordar() {
   if (awake) return;
   awake = true; S.t0 = Date.now(); nap(); state('idle');
@@ -1979,6 +2147,7 @@ async function acordar() {
   if (acordarOrb) acordarOrb.destroy();
   if (mode === 'voice') ligarVoz();
   orb.resume(); face('alegre');
+  try { if (typeof pollInicial !== 'undefined' && pollInicial) await Promise.race([pollInicial, new Promise(r => setTimeout(r, 800))]); } catch {}
   const saudacao = saudacaoInicial();
   chatFu(saudacao);
   if (mode === 'voice') await say([{ emo: 'alegre', text: saudacao }]);
@@ -2030,7 +2199,7 @@ document.body.dataset.m = mode;
 { const rotModo = $('#bt-modo')?.querySelector('.rot'); if (rotModo) rotModo.textContent = mode === 'text' ? 'Voltar ao modo voz' : 'Modo texto'; }
 $('#teclado').title = mode === 'text' ? 'Voltar ao modo voz (microfone)' : 'Conversar por texto (sem microfone e sem voz)';
 $('#teclado').setAttribute('aria-pressed', String(mode === 'text'));
-state('sleep'); aviso('', ''); render(); poll();
+state('sleep'); aviso('', ''); render(); const pollInicial = poll();
 if (mode === 'text') acordar();
 setInterval(render, 1000); setInterval(poll, 10000);
 
