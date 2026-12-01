@@ -45,7 +45,11 @@ function preparar() {
   if (!fs.existsSync(path.join(work, 'opencode.json'))) fs.copyFileSync(path.join(__dirname, 'opencode.json'), path.join(work, 'opencode.json')); // você pode editar (GitHub, etc.)
   fs.writeFileSync(marca, app.getVersion());
   const env = path.join(base, '.env'), semente = path.join(process.resourcesPath, '.env');
-  if (!fs.existsSync(env)) fs.copyFileSync(fs.existsSync(semente) ? semente : path.join(__dirname, '.env.example'), env);
+  if (!fs.existsSync(env)) {
+    const origem = [semente, path.join(process.resourcesPath, '.env.example'), path.join(__dirname, '.env.example')].find(p => { try { return fs.existsSync(p); } catch { return false; } });
+    try { if (origem) fs.copyFileSync(origem, env); else fs.writeFileSync(env, '# Furana: configure suas chaves em Configurações\n'); }
+    catch { fs.writeFileSync(env, '# Furana: configure suas chaves em Configurações\n'); }
+  }
   process.env.FURANA_ENV_DIR ||= base;
   process.env.FURANA_DIR ||= work;
   process.env.FURANA_DATA ||= path.join(base, 'dados', 'furana.json');
