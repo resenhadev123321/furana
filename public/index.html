@@ -1791,41 +1791,41 @@ async function selecionarModeloChat(id, silencioso = false) {
   }
 }
 function abrirConfigModelos() {
+  try { localStorage.setItem('furana-cfg-secao', 'modelos'); } catch {}
   if (window.Trabalho?.aba) Trabalho.aba('cfg');
   setTimeout(() => {
+    const btnSec = document.querySelector('.cfg-secao-btn[data-secao="modelos"]');
+    if (btnSec) btnSec.click();
     const el = document.getElementById('cfg-modelos-lista') || document.getElementById('cfg-modelo-filtro');
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       const inp = document.getElementById('cfg-modelo-filtro');
       if (inp) inp.focus();
     }
-  }, 120);
+  }, 150);
 }
 window.addEventListener('furana:modelos', e => {
   const d = e?.detail || {};
   if (Array.isArray(d.preferidos)) modelosPreferidosChat = d.preferidos;
   if (Array.isArray(d.padrao) && d.padrao.length) modelosPadraoChat = d.padrao;
-  // Modelos externos configurados: aparecem no seletor da caixa de chat mesmo sem marcação manual.
+  // Modelos externos configurados: aparecem no seletor quando nenhuma lista customizada foi definida.
   const exts = Array.isArray(d.provedoresExternos) ? d.provedoresExternos : [];
   modelosExternosChat = exts.filter(x => x && x.disponivel).map(x => x.id);
-  // Se nenhuma escolha explícita e há modelo externo configurado, seleciona-o automaticamente
-  // para que as APIs configuradas sejam efetivamente usadas (não só "disponíveis").
-  if (!window.modeloChatAtual && modelosExternosChat.length) {
-    window.modeloChatAtual = modelosExternosChat[0];
-    try { localStorage.setItem('furana-modelo-chat', window.modeloChatAtual); } catch {}
-    atualizarRotuloModeloChat();
-  }
   if (d.recemMarcado) {
     window.modeloChatAtual = d.recemMarcado;
     try { localStorage.setItem('furana-modelo-chat', window.modeloChatAtual); } catch {}
   } else if (d.origem === 'usuario' && d.ativo !== undefined) {
     window.modeloChatAtual = d.ativo || '';
     try { localStorage.setItem('furana-modelo-chat', window.modeloChatAtual); } catch {}
-  } else if (!window.modeloChatAtual && d.ativo) {
+  } else if (d.ativo) {
     window.modeloChatAtual = d.ativo;
     try { localStorage.setItem('furana-modelo-chat', window.modeloChatAtual); } catch {}
   } else if (window.modeloChatAtual && modelosPreferidosChat.length && !modelosPreferidosChat.includes(window.modeloChatAtual)) {
     window.modeloChatAtual = modelosPreferidosChat[0] || '';
+    try { localStorage.setItem('furana-modelo-chat', window.modeloChatAtual); } catch {}
+  } else if (!window.modeloChatAtual && !modelosPreferidosChat.length && modelosExternosChat.length && d.origem !== 'usuario') {
+    window.modeloChatAtual = modelosExternosChat[0];
+    try { localStorage.setItem('furana-modelo-chat', window.modeloChatAtual); } catch {}
   }
   atualizarRotuloModeloChat();
 });
@@ -1833,10 +1833,12 @@ atualizarRotuloModeloChat();
 
 ccModel.onclick = e => {
   e.stopPropagation();
-  // Lista todos os modelos selecionados em "Modelos de IA (OpenCode)"; se nenhum estiver marcado lá, mostra os modelos padrão
-  const base = modelosPreferidosChat.length ? modelosPreferidosChat : modelosPadraoChat;
-  // Garante que modelos externos configurados apareçam no seletor, mesmo sem marcação manual.
-  const ids = [...new Set([...(window.modeloChatAtual ? [window.modeloChatAtual] : []), ...base, ...modelosExternosChat])].filter(Boolean);
+  // Lista todos os modelos selecionados em "Modelos de IA (OpenCode + Agnes + Cloudflare)";
+  // se nenhum estiver marcado lá, mostra os modelos padrão + externos disponíveis.
+  const base = modelosPreferidosChat.length
+    ? modelosPreferidosChat
+    : [...modelosPadraoChat, ...modelosExternosChat];
+  const ids = [...new Set([...(window.modeloChatAtual ? [window.modeloChatAtual] : []), ...base])].filter(Boolean);
   const itens = [
     {
       label: 'Auto (automático)',
@@ -1895,8 +1897,13 @@ ccSettings.onclick = e => {
   abrirMenuAcima(ccSettings, [
     { label: 'Modelos de IA…', icon: Icones.svg('brain'), sub: `${modelosPreferidosChat.length || modelosPadraoChat.length} ativos`, onClick: abrirConfigModelos },
     { label: `Personalidade (${window.nomeAssistente || 'Furana'})…`, icon: Icones.svg('drama'), sub: 'Voz e persona', onClick: () => {
+      try { localStorage.setItem('furana-cfg-secao', 'assistente'); } catch {}
       if (window.Trabalho?.aba) Trabalho.aba('cfg');
-      setTimeout(() => document.querySelector('.cfg-personalidades')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+      setTimeout(() => {
+        const btnSec = document.querySelector('.cfg-secao-btn[data-secao="assistente"]');
+        if (btnSec) btnSec.click();
+        document.querySelector('.cfg-personalidades')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 150);
     } },
     { sep: true },
     { label: `Alternar para modo ${mode === 'text' ? 'voz (microfone)' : 'texto'}`, icon: Icones.svg('mic'), sub: mode === 'text' ? 'Texto' : 'Voz', onClick: () => modo(mode === 'text' ? 'voice' : 'text') },

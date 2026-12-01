@@ -16,7 +16,7 @@ const T = window.Trabalho;
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let settings = { elevenlabs: [], gemini: '', openai: '', anthropic: '', agnes: '', cloudflareToken: '', cloudflareAccountId: '', tema: '', cor: '#b9a2ff', homeAssistant: { url: '', token: '' }, voicestudio: { ativo: false, url: 'http://127.0.0.1:3900', chave: 'local', voz: 'default', modelo: 'tts-1', formato: 'mp3', modo: 'rapido', passos: 16, velocidade: 1.05 }, porcupine: { ativo: false, accessKey: '', phrase: 'Furana', sensitivities: 0.5, modelo: '' }, sherpaonnx: { ativo: false, modeloDir: '', keywords: 'furana', numThreads: 2, threshold: 0.25 }, discord: { ativo: false, token: '', prefixo: '!furana ', canalId: '', status: { conectado: false, tag: '', erro: '' } } };
-  let dirty = false, ultimaMudancaModeloEm = 0, timerAutoSave = null;
+  let dirty = false, ultimaMudancaModeloEm = 0, timerAutoSave = null, filtroModelo = '';
   let secaoSel = 'aparencia';
   try { secaoSel = localStorage.getItem('furana-cfg-secao') || 'aparencia'; } catch {}
   let ha = { entidades: [], erro: '' }, haFiltro = '';
@@ -391,25 +391,30 @@ const T = window.Trabalho;
         `)}
 
         ${card('Modelos de IA (OpenCode + Agnes + Cloudflare)', ic('brain', 18), `
-          <p class="cfg-help">Selecione os modelos que ${esc(window.nomeAssistente || 'Furana')} pode usar. Todo modelo marcado aqui aparece imediatamente no seletor de modelos da caixa de chat. Modelos bloqueados por cota são pulados automaticamente.</p>
-          <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px">
-            <input type="search" id="cfg-modelo-filtro" class="cfg-input" placeholder="Filtrar modelos (ex: gemini, deepseek, agnes, cloudflare…)" autocomplete="off" spellcheck="false" style="padding:7px 10px;font-size:12px">
+          <p class="cfg-help">Selecione os modelos que ${esc(window.nomeAssistente || 'Furana')} pode usar. Todo modelo marcado aqui é salvo automaticamente na hora e aparece no seletor de modelos da caixa de chat. Você também pode clicar em <b>Usar no chat</b> para definir o modelo ativo imediatamente.</p>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
+            <input type="search" id="cfg-modelo-filtro" class="cfg-input" placeholder="Filtrar modelos (ex: gemini, deepseek, agnes, cloudflare…)" value="${esc(filtroModelo)}" autocomplete="off" spellcheck="false" style="padding:7px 10px;font-size:12px;flex:1 1 220px">
+            <button type="button" class="btn" id="cfg-modelo-padrao" style="padding:6px 10px;font-size:11.5px">Recomendados</button>
+            <button type="button" class="btn" id="cfg-modelo-limpar" style="padding:6px 10px;font-size:11.5px">Limpar</button>
             <span class="cfg-help" id="cfg-modelo-contagem" style="margin:0;white-space:nowrap">${(settings.modelosPreferidos || []).length} selecionado(s)</span>
           </div>
           <div class="cfg-modelos-lista" id="cfg-modelos-lista">
             ${(settings.modelosDisponiveis || []).map(m => {
               const selecionado = (settings.modelosPreferidos || []).includes(m);
+              const ativoChat = (settings.modeloAtivoChat || window.modeloChatAtual || '') === m;
               const meta = (settings.provedoresExternos || []).find(x => x.id === m);
               const prov = meta?.provedor === 'agnes' ? 'Agnes AI' : meta?.provedor === 'cloudflare' ? 'Cloudflare' : '';
               const semChave = meta && !meta.disponivel;
-              return `<label class="cfg-modelo ${selecionado ? 'on' : ''}"${meta ? ` title="${esc(meta.nome)}${semChave ? ' — configure a chave em Provedores externos' : ''}"` : ''}>
+              return `<label class="cfg-modelo ${selecionado ? 'on' : ''}" data-modelo-row="${esc(m)}"${meta ? ` title="${esc(meta.nome)}${semChave ? ' — configure a chave em Provedores externos' : ''}"` : ''}>
                 <input type="checkbox" data-modelo="${esc(m)}" ${selecionado ? 'checked' : ''}>
                 <span class="cfg-modelo-logo">${I.provedor(m)}</span>
                 <span class="cfg-modelo-nome">${esc(m)}</span>
                 ${prov ? `<span class="cfg-modelo-prov${semChave ? ' off' : ''}">${esc(prov + (semChave ? ' · sem chave' : ''))}</span>` : ''}
+                <button type="button" class="btn ${ativoChat ? 'pri' : ''}" data-usar-modelo="${esc(m)}" style="padding:3px 9px;font-size:10.5px;flex:none">${ativoChat ? 'Ativo no chat' : 'Usar no chat'}</button>
               </label>`;
             }).join('') || '<p class="cfg-help">Nenhum modelo descoberto ainda. Abra a aba Núcleo → Modelos.</p>'}
           </div>
+          <span class="cfg-help" id="cfg-modelo-save-status" style="display:block;margin-top:6px"></span>
         `)}
 
         ${card('Kimi K3 — inferência local (2.78T parâmetros)', br('kimi', 18), `
@@ -1003,6 +1008,123 @@ const T = window.Trabalho;
       finally { bK3Status.disabled = false; }
     };
 
+    // Seleção e filtro de Modelos de IA (OpenCode + Agnes + Cloudflare)
+    const inpFiltroModelo = root.querySelector('#cfg-modelo-filtro');
+    function aplicarFiltroModelos() {
+      const q = (inpFiltroModelo ? inpFiltroModelo.value : filtroModelo || '').trim().toLowerCase();
+      filtroModelo = inpFiltroModelo ? inpFiltroModelo.value : filtroModelo;
+      root.querySelectorAll('#cfg-modelos-lista .cfg-modelo').forEach(lbl => {
+        const id = (lbl.dataset.modeloRow || '').toLowerCase();
+        const txt = (lbl.textContent || '').toLowerCase() + ' ' + (lbl.getAttribute('title') || '').toLowerCase();
+        lbl.style.display = (!q || id.includes(q) || txt.includes(q)) ? '' : 'none';
+      });
+    }
+    if (inpFiltroModelo) {
+      inpFiltroModelo.oninput = aplicarFiltroModelos;
+      if (filtroModelo) aplicarFiltroModelos();
+    }
+
+    function atualizarBotoesAtivoModelo() {
+      const ativo = settings.modeloAtivoChat || window.modeloChatAtual || '';
+      root.querySelectorAll('#cfg-modelos-lista [data-usar-modelo]').forEach(btn => {
+        const ehAtivo = btn.dataset.usarModelo === ativo;
+        btn.classList.toggle('pri', ehAtivo);
+        btn.textContent = ehAtivo ? 'Ativo no chat' : 'Usar no chat';
+      });
+    }
+
+    async function salvarSelecaoModelos(recemMarcado = '', msgCustom = '') {
+      const escolhidos = [...root.querySelectorAll('#cfg-modelos-lista input[data-modelo]:checked')].map(i => i.dataset.modelo);
+      root.querySelectorAll('#cfg-modelos-lista .cfg-modelo').forEach(lbl => {
+        const c = lbl.querySelector('input[data-modelo]');
+        if (c) lbl.classList.toggle('on', c.checked);
+      });
+      const cntEl = root.querySelector('#cfg-modelo-contagem');
+      if (cntEl) cntEl.textContent = `${escolhidos.length} selecionado(s)`;
+      settings.modelosPreferidos = escolhidos;
+      if (recemMarcado) {
+        settings.modeloAtivoChat = recemMarcado;
+      } else if (settings.modeloAtivoChat && escolhidos.length && !escolhidos.includes(settings.modeloAtivoChat)) {
+        settings.modeloAtivoChat = escolhidos[0] || '';
+      } else if (!escolhidos.length) {
+        settings.modeloAtivoChat = '';
+      }
+      ultimaMudancaModeloEm = Date.now();
+      atualizarBotoesAtivoModelo();
+      try {
+        window.dispatchEvent(new CustomEvent('furana:modelos', {
+          detail: {
+            preferidos: settings.modelosPreferidos,
+            disponiveis: settings.modelosDisponiveis || [],
+            provedoresExternos: settings.provedoresExternos || [],
+            padrao: settings.modelos || [],
+            ativo: settings.modeloAtivoChat || '',
+            recemMarcado: recemMarcado || '',
+            origem: 'usuario',
+          },
+        }));
+      } catch {}
+      const stMod = root.querySelector('#cfg-modelo-save-status');
+      const stGeral = root.querySelector('#cfg-status');
+      try {
+        const r = await fetch('/api/settings', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            modelosPreferidos: settings.modelosPreferidos,
+            modeloAtivoChat: settings.modeloAtivoChat || '',
+          }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'falha ' + r.status);
+        const msg = msgCustom || `✓ Modelos atualizados (${escolhidos.length} selecionado(s)${settings.modeloAtivoChat ? ' · ativo: ' + settings.modeloAtivoChat : ''})`;
+        if (stMod) { stMod.textContent = msg; stMod.style.color = 'var(--vd)'; }
+        if (stGeral) { stGeral.textContent = msg; stGeral.style.color = 'var(--vd)'; }
+      } catch (e) {
+        if (stMod) { stMod.textContent = '✗ Erro ao salvar modelos: ' + e.message; stMod.style.color = 'var(--vm)'; }
+      }
+    }
+
+    root.querySelectorAll('#cfg-modelos-lista input[data-modelo]').forEach(inp => {
+      inp.onchange = () => {
+        salvarSelecaoModelos(inp.checked ? inp.dataset.modelo : '');
+      };
+    });
+
+    root.querySelectorAll('#cfg-modelos-lista [data-usar-modelo]').forEach(btn => {
+      btn.onclick = e => {
+        e.preventDefault();
+        e.stopPropagation();
+        const mod = btn.dataset.usarModelo;
+        const inp = root.querySelector(`#cfg-modelos-lista input[data-modelo="${CSS.escape(mod)}"]`);
+        if (inp && !inp.checked) inp.checked = true;
+        salvarSelecaoModelos(mod, `✓ Modelo ativo no chat: ${mod}`);
+      };
+    });
+
+    const btnModPadrao = root.querySelector('#cfg-modelo-padrao');
+    if (btnModPadrao) btnModPadrao.onclick = () => {
+      const padrao = Array.isArray(settings.modelos) && settings.modelos.length
+        ? settings.modelos
+        : ['google/gemini-3.5-flash-lite', 'opencode/deepseek-v4.1-flash-free', 'opencode-go/mimo-v2.6-flash', 'opencode/beam-free'];
+      const extsDisp = (settings.provedoresExternos || []).filter(x => x && x.disponivel).map(x => x.id);
+      const alvo = new Set([...extsDisp, ...padrao]);
+      root.querySelectorAll('#cfg-modelos-lista input[data-modelo]').forEach(inp => {
+        inp.checked = alvo.has(inp.dataset.modelo);
+      });
+      const primeiro = extsDisp[0] || padrao[0] || '';
+      salvarSelecaoModelos(primeiro, '✓ Modelos recomendados selecionados.');
+    };
+
+    const btnModLimpar = root.querySelector('#cfg-modelo-limpar');
+    if (btnModLimpar) btnModLimpar.onclick = () => {
+      root.querySelectorAll('#cfg-modelos-lista input[data-modelo]').forEach(inp => {
+        inp.checked = false;
+      });
+      settings.modeloAtivoChat = '';
+      salvarSelecaoModelos('', '✓ Seleção limpa — usando modo automático padrão.');
+    };
+
     // navegação entre seções
     root.querySelectorAll('.cfg-secao-btn').forEach(b => {
       b.onclick = () => {
@@ -1055,6 +1177,10 @@ const T = window.Trabalho;
       const personalidadeEscolhida = root.querySelector('input[name="cfg-pers"]:checked')?.value || settings.personalidade || 'furana';
       const modelosEscolhidos = [...root.querySelectorAll('input[data-modelo]:checked')].map(i => i.dataset.modelo);
       const abrirJanelaAoIniciar = root.querySelector('#cfg-iniciar-ao-ligar')?.checked ?? settings.abrirJanelaAoIniciar ?? false;
+      const haParaSalvar = {
+        url: root.querySelector('#cfg-ha-url')?.value.trim() ?? (settings.homeAssistant && settings.homeAssistant.url) ?? '',
+        token: root.querySelector('#cfg-ha-token')?.value.trim() ?? (settings.homeAssistant && settings.homeAssistant.token) ?? '',
+      };
       try {
         const r = await fetch('/api/settings', {
           method: 'PUT', headers: { 'content-type': 'application/json' },
@@ -1163,6 +1289,14 @@ const T = window.Trabalho;
   window.addEventListener('furana:modelo-chat', e => {
     if (e?.detail && e.detail.modelo !== undefined) {
       settings.modeloAtivoChat = e.detail.modelo || '';
+      const rootEl = $('#cfg');
+      if (rootEl) {
+        rootEl.querySelectorAll('#cfg-modelos-lista [data-usar-modelo]').forEach(btn => {
+          const ehAtivo = btn.dataset.usarModelo === settings.modeloAtivoChat;
+          btn.classList.toggle('pri', ehAtivo);
+          btn.textContent = ehAtivo ? 'Ativo no chat' : 'Usar no chat';
+        });
+      }
     }
   });
 
