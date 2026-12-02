@@ -33,16 +33,39 @@ const esperarPorta = async () => {
   return false;
 };
 
+function sanitizarOpencodeJson(arq) {
+  if (process.platform !== 'win32') return;
+  try {
+    const cfg = JSON.parse(fs.readFileSync(arq, 'utf8'));
+    let mudou = false;
+    if (cfg.mcp && typeof cfg.mcp === 'object') {
+      for (const [k, v] of Object.entries(cfg.mcp)) {
+        if (v && Array.isArray(v.command) && v.command.some(c => typeof c === 'string' && c.startsWith('/home/'))) {
+          v.enabled = false;
+          mudou = true;
+        }
+      }
+    }
+    if (mudou) fs.writeFileSync(arq, JSON.stringify(cfg, null, 2));
+  } catch {}
+}
+
 // Instalado: configurações, dados e a pasta de trabalho do OpenCode ficam na pasta do usuário (o app em si é somente leitura).
 // Em desenvolvimento (npm start): usa a própria pasta do projeto, como o "node server.js".
 function preparar() {
   process.env.FURANA_PORT = String(PORT);
+  // Embutido (Windows): coloca node.exe e opencode.exe no PATH do processo antes de subir a ponte
+  const depsBase = app.isPackaged ? path.join(process.resourcesPath, 'deps') : path.join(__dirname, 'build', 'win-deps');
+  const extrasPath = [path.join(depsBase, 'opencode'), path.join(depsBase, 'node')].filter(d => { try { return fs.existsSync(d); } catch { return false; } });
+  if (extrasPath.length) process.env.PATH = extrasPath.join(path.delimiter) + path.delimiter + (process.env.PATH || '');
   if (!app.isPackaged) return;
   const base = app.getPath('userData'), work = path.join(base, 'workspace'), marca = path.join(work, '.versao');
   fs.mkdirSync(work, { recursive: true });
   const novaVersao = !fs.existsSync(marca) || fs.readFileSync(marca, 'utf8') !== app.getVersion();
   if (novaVersao || !fs.existsSync(path.join(work, 'persona.md'))) fs.copyFileSync(path.join(__dirname, 'persona.md'), path.join(work, 'persona.md'));
-  if (!fs.existsSync(path.join(work, 'opencode.json'))) fs.copyFileSync(path.join(__dirname, 'opencode.json'), path.join(work, 'opencode.json')); // você pode editar (GitHub, etc.)
+  const ocWork = path.join(work, 'opencode.json');
+  if (!fs.existsSync(ocWork)) fs.copyFileSync(path.join(__dirname, 'opencode.json'), ocWork); // você pode editar (GitHub, etc.)
+  sanitizarOpencodeJson(ocWork);
   fs.writeFileSync(marca, app.getVersion());
   const env = path.join(base, '.env'), semente = path.join(process.resourcesPath, '.env');
   if (!fs.existsSync(env)) {
@@ -169,15 +192,54 @@ function janela(abrir, ocultar = false) {
   win.webContents.setWindowOpenHandler(({ url }) => { abrir(url); return { action: 'deny' }; }); // links de fontes abrem no navegador
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(ORIGEM)) { e.preventDefault(); abrir(url); } });
   win.on('closed', () => { win = null; });
-  win.webContents.on('did-fail-load', (_e, cod, desc, url, principal) => { if (!principal) return; reg('A janela não carregou', url, cod, desc); setTimeout(() => win?.loadURL(ORIGEM), 1500); });
-  win.webContents.on('render-process-gone', (_e, d) => reg('Processo da janela caiu:', JSON.stringify(d)));
+  win.webContents.on('did-fail-load', (_e, cod, desc, url, principal) => {
+    if (!principal) return;
+    reg('A janela não carregou', url, cod, desc);
+    setTimeout(() => { if (win && !win.isDestroyed()) win.loadURL(ORIGEM + '/lock.html'); }, 1500);
+  });
+  win.webContents.on('did-finish-load', () => { reg('Janela carregada:', win?.webContents.getURL()); });
+  win.webContents.on('render-process-gone', (_e, d) => {
+    reg('Processo da janela caiu:', JSON.stringify(d));
+    try {
+      const flag = path.join(app.getPath('userData'), 'gpu-fallback.flag');
+      if (d?.reason !== 'clean-exit' && !fs.existsSync(flag)) {
+        fs.writeFileSync(flag, '1');
+        app.relaunch();
+        app.exit(0);
+        return;
+      }
+    } catch {}
+    setTimeout(() => { if (win && !win.isDestroyed()) win.loadURL(ORIGEM + '/lock.html'); }, 1000);
+  });
   win.loadURL(ORIGEM + '/lock.html');
 }
 
 if (!app.requestSingleInstanceLock()) { reg('Já existe uma Furana aberta; esta cópia vai fechar.'); app.quit(); }
 else {
+  // Evita tela cinza no Windows por falha de GPU/occlusão/sandbox de GPU
+  try {
+    const gpuFlag = path.join(app.getPath('userData'), 'gpu-fallback.flag');
+    if (fs.existsSync(gpuFlag)) app.disableHardwareAcceleration();
+  } catch {}
+  if (process.platform === 'win32') {
+    app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+    app.commandLine.appendSwitch('disable-gpu-sandbox');
+  }
   // Linux: captura de tela pelo PipeWire (Wayland). Em X11 o Chromium ignora a opção.
   if (process.platform === 'linux') app.commandLine.appendSwitch('enable-features', 'WebRTCPipeWireCapturer');
+  app.on('child-process-gone', (_e, d) => {
+    if (d?.type === 'GPU') {
+      reg('Processo GPU caiu:', JSON.stringify(d));
+      try {
+        const flag = path.join(app.getPath('userData'), 'gpu-fallback.flag');
+        if (!fs.existsSync(flag)) {
+          fs.writeFileSync(flag, '1');
+          app.relaunch();
+          app.exit(0);
+        }
+      } catch {}
+    }
+  });
   app.on('second-instance', () => {
     reg('Segunda abertura detectada.');
     if (win) { if (win.isMinimized()) win.restore(); win.focus(); }

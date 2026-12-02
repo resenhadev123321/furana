@@ -20,3 +20,4 @@ tor/
 .gév-cache/
 kimi-k3-in-c/.git/
 models/
+build/win-deps/

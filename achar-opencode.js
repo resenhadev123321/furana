@@ -42,6 +42,9 @@ function acharOpenCode() {
   if (ocBinCache && existe(ocBinCache)) return ocBinCache;
   const home = os.homedir(), e = process.env, dirs = PATH_TODO().slice();
   if (WIN) {
+    const res = process.resourcesPath || '';
+    if (res) dirs.push(path.join(res, 'deps', 'opencode'), path.join(res, 'deps', 'node'));
+    dirs.push(path.join(__dirname, 'deps', 'opencode'), path.join(__dirname, 'build', 'win-deps', 'opencode'));
     const la = e.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), ap = e.APPDATA || path.join(home, 'AppData', 'Roaming'), pf = [e.ProgramFiles || 'C:\\Program Files', e['ProgramFiles(x86)'] || 'C:\\Program Files (x86)'];
     dirs.push(path.join(home, '.opencode', 'bin'), path.join(ap, 'npm'), path.join(home, 'scoop', 'shims'), path.join(home, '.bun', 'bin'), path.join(la, 'pnpm'), path.join(la, 'Volta', 'bin'),
       path.join(la, 'Microsoft', 'WinGet', 'Links'), path.join(la, 'Microsoft', 'WindowsApps'), path.join(e.ProgramData || 'C:\\ProgramData', 'chocolatey', 'bin'));
