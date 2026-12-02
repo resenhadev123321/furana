@@ -8,7 +8,8 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const SPOTIFY_DATA = path.join(__dirname, 'data', 'spotify.json');
+const DATA_DIR = process.env.FURANA_DATA ? path.dirname(process.env.FURANA_DATA) : path.join(__dirname, 'data');
+const SPOTIFY_DATA = path.join(DATA_DIR, 'spotify.json');
 
 function lerConfig() {
   try {

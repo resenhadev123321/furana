@@ -2178,8 +2178,9 @@ const servidor = http.createServer(async (req, res) => {
         gravarSettings(s);
         recalcXIKeys();
         try {
+          const envFile = path.join(process.env.FURANA_ENV_DIR || __dirname, '.env');
           let envTxt = '';
-          try { envTxt = fs.readFileSync(path.join(__dirname, '.env'), 'utf8'); } catch {}
+          try { envTxt = fs.readFileSync(envFile, 'utf8'); } catch {}
           const setEnv = (k, v) => {
             const re = new RegExp('^' + k + '=.*$', 'm');
             if (v) { if (re.test(envTxt)) envTxt = envTxt.replace(re, k + '=' + v); else envTxt = (envTxt.trim() + '\n' + k + '=' + v + '\n'); }
@@ -2192,7 +2193,7 @@ const servidor = http.createServer(async (req, res) => {
             setEnv('HOME_ASSISTANT_URL', String(s.homeAssistant.url || '').trim());
             setEnv('HOME_ASSISTANT_TOKEN', String(s.homeAssistant.token || '').trim());
           }
-          fs.writeFileSync(path.join(__dirname, '.env'), envTxt);
+          fs.writeFileSync(envFile, envTxt);
         } catch {}
       }
       const r = await provedoresExternos.testar({ provedor: b.provedor, chave: b.chave, conta: b.conta });
@@ -2396,8 +2397,9 @@ const servidor = http.createServer(async (req, res) => {
         if (b.homeAssistant) casaCache.em = 0; // endereço/token mudou: relê as entidades
         // atualiza o .env também (para persistência entre reinstalações)
         try {
+          const envFile = path.join(process.env.FURANA_ENV_DIR || __dirname, '.env');
           let envTxt = '';
-          try { envTxt = fs.readFileSync(path.join(__dirname, '.env'), 'utf8'); } catch {}
+          try { envTxt = fs.readFileSync(envFile, 'utf8'); } catch {}
           const setEnv = (k, v) => {
             const re = new RegExp('^' + k + '=.*$', 'm');
             if (v) { if (re.test(envTxt)) envTxt = envTxt.replace(re, k + '=' + v); else envTxt = (envTxt.trim() + '\n' + k + '=' + v + '\n'); }
@@ -2418,7 +2420,7 @@ const servidor = http.createServer(async (req, res) => {
             setEnv('HOME_ASSISTANT_URL', String(s.homeAssistant.url || '').trim());
             setEnv('HOME_ASSISTANT_TOKEN', String(s.homeAssistant.token || '').trim());
           }
-          fs.writeFileSync(path.join(__dirname, '.env'), envTxt);
+          fs.writeFileSync(envFile, envTxt);
         } catch (e) { console.warn('settings: não consegui atualizar .env', e.message); }
         const ss = lerSettings();
         return send(res, 200, { ok: true, elevenlabs: XI_KEYS.filter(Boolean), gemini: ss.gemini || process.env.GEMINI_API_KEY || '', openai: ss.openai || process.env.OPENAI_API_KEY || '', anthropic: ss.anthropic || process.env.ANTHROPIC_API_KEY || '', agnes: ss.agnes || process.env.AGNES_API_KEY || '', cloudflareToken: ss.cloudflareToken || process.env.CLOUDFLARE_API_TOKEN || '', cloudflareAccountId: ss.cloudflareAccountId || process.env.CLOUDFLARE_ACCOUNT_ID || '', provedoresExternos: provedoresExternos.listar(), cor: (ss.cor || ''), personalidade: ss.personalidade || 'furana', modelosPreferidos: ss.modelosPreferidos || [], modeloAtivoChat: ss.modeloAtivoChat || '', iniciarEmSegundoPlano: Boolean(ss.iniciarEmSegundoPlano),
@@ -2713,7 +2715,7 @@ const servidor = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, amostra: urlAmostra, modo: fala.modo, passos: fala.passos, mime: fala.mime });
     }
     if (req.method === 'GET' && url.startsWith('/api/voicestudio/amostra')) {
-      const arq = path.join(__dirname, 'data', 'amostras', 'voz-voicestudio.mp3');
+      const arq = path.join(path.dirname(DATA_FILE), 'amostras', 'voz-voicestudio.mp3');
       if (!fs.existsSync(arq)) { res.writeHead(404); return res.end('sem amostra'); }
       res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' });
       return res.end(fs.readFileSync(arq));
@@ -3125,14 +3127,17 @@ const servidor = http.createServer(async (req, res) => {
 // serve o build estático em `globe/`. Se ele não subir, caímos no servidor
 // estático antigo para não deixar o globo indisponível.
 const GLOBE_PORT = +process.env.FURANA_GLOBE_PORT || 4173;
-const GLOBE_DIR = path.join(__dirname, 'globe');
+const BASE_UNPACKED = __dirname.replace(/app\.asar([/\\]|$)/, 'app.asar.unpacked$1');
+const GLOBE_DIR = fs.existsSync(path.join(BASE_UNPACKED, 'globe', 'index.html')) ? path.join(BASE_UNPACKED, 'globe') : path.join(__dirname, 'globe');
+const GEV_DIR = fs.existsSync(path.join(BASE_UNPACKED, 'gods-eye-view')) ? path.join(BASE_UNPACKED, 'gods-eye-view') : path.join(__dirname, 'gods-eye-view');
+const GLOBE_SERVER_MOD = fs.existsSync(path.join(BASE_UNPACKED, 'globe-server.mjs')) ? path.join(BASE_UNPACKED, 'globe-server.mjs') : path.join(__dirname, 'globe-server.mjs');
 let globeServidor = null;
 (async () => {
   try {
-    try { if (tor) await tor.garantirTor(); } catch {}
-    const mod = await import(pathToFileURL ? pathToFileURL(path.join(__dirname, 'globe-server.mjs')).href : ('file://' + path.join(__dirname, 'globe-server.mjs').replace(/\\/g, '/')));
+    try { if (tor) tor.garantirTor().catch(() => {}); } catch {}
+    const mod = await import(pathToFileURL ? pathToFileURL(GLOBE_SERVER_MOD).href : ('file://' + GLOBE_SERVER_MOD.replace(/\\/g, '/')));
     const cacheDir = path.join(path.dirname(DATA_FILE), 'globe-cache');
-    const r = await mod.iniciarGlobo({ port: GLOBE_PORT, globeDir: GLOBE_DIR, cacheDir, log: (...a) => console.log(...a) });
+    const r = await mod.iniciarGlobo({ port: GLOBE_PORT, globeDir: GLOBE_DIR, gevDir: GEV_DIR, cacheDir, log: (...a) => console.log(...a) });
     globeServidor = r.server;
   } catch (e) {
     console.log('⚠ Globo (servidor com APIs) não subiu:', e?.message || e);

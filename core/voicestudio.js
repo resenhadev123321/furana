@@ -165,7 +165,8 @@ async function falar(texto, salvo, signal) {
 // Grava uma amostra em data/voz-voicestudio.<ext> para o botão "Testar" tocar no navegador.
 function salvarAmostra(buffer, formato = 'mp3') {
   try {
-    const dir = path.join(__dirname, '..', 'data', 'amostras');
+    const base = process.env.FURANA_DATA ? path.dirname(process.env.FURANA_DATA) : path.join(__dirname, '..', 'data');
+    const dir = path.join(base, 'amostras');
     fs.mkdirSync(dir, { recursive: true });
     const arq = 'voz-voicestudio.' + (MIME[formato] ? formato : 'mp3');
     fs.writeFileSync(path.join(dir, arq), buffer);

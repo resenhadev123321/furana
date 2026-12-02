@@ -28,6 +28,37 @@ function varrerCofres() { // plano B: procura uma pasta com ".obsidian" nos luga
   }
   return achados;
 }
+function obsidianInstaladoWin() {
+  if (process.platform !== 'win32') return false;
+  const h = os.homedir(), e = process.env;
+  const cands = [
+    path.join(e.LOCALAPPDATA || path.join(h, 'AppData', 'Local'), 'Programs', 'Obsidian', 'Obsidian.exe'),
+    path.join(e.LOCALAPPDATA || path.join(h, 'AppData', 'Local'), 'Obsidian', 'Obsidian.exe'),
+    path.join(e.ProgramFiles || 'C:\\Program Files', 'Obsidian', 'Obsidian.exe'),
+  ];
+  return cands.some(p => { try { return fs.existsSync(p); } catch { return false; } });
+}
+function criarCofreInicialWin() {
+  if (process.platform !== 'win32') return null;
+  try {
+    const h = os.homedir(), e = process.env;
+    const docs = ehPasta(path.join(h, 'Documents')) ? path.join(h, 'Documents') : (ehPasta(path.join(h, 'Documentos')) ? path.join(h, 'Documentos') : h);
+    const vault = path.join(docs, 'Furana Vault');
+    fs.mkdirSync(path.join(vault, '.obsidian'), { recursive: true });
+    fs.mkdirSync(path.join(vault, PASTA, 'Notas'), { recursive: true });
+    const cfgDir = path.join(e.APPDATA || path.join(h, 'AppData', 'Roaming'), 'obsidian');
+    const cfgFile = path.join(cfgDir, 'obsidian.json');
+    fs.mkdirSync(cfgDir, { recursive: true });
+    const j = lerJson(cfgFile) || { vaults: {} };
+    if (!j.vaults || typeof j.vaults !== 'object') j.vaults = {};
+    const jaTem = Object.values(j.vaults).some(x => x?.path && path.resolve(x.path).toLowerCase() === path.resolve(vault).toLowerCase());
+    if (!jaTem) {
+      j.vaults['furana01'] = { path: vault, ts: Date.now(), open: true };
+      fs.writeFileSync(cfgFile, JSON.stringify(j));
+    }
+    return vault;
+  } catch { return null; }
+}
 function descobrir() {
   const v = (process.env.OBSIDIAN_VAULT || '').trim();
   if (/^(off|nao|não|0|false|desligado)$/i.test(v)) return { cofre: null, origem: 'desligado' };
@@ -37,7 +68,12 @@ function descobrir() {
   lista.sort((a, b) => (b.open ? 1 : 0) - (a.open ? 1 : 0) || (b.ts || 0) - (a.ts || 0)); // o aberto agora, senão o usado por último
   if (lista[0]) return { cofre: lista[0].path, origem: 'obsidian.json' };
   const v2 = varrerCofres()[0];
-  return v2 ? { cofre: v2, origem: 'varredura' } : { cofre: null, origem: 'nenhum' };
+  if (v2) return { cofre: v2, origem: 'varredura' };
+  if (obsidianInstaladoWin()) {
+    const v3 = criarCofreInicialWin();
+    if (v3) return { cofre: v3, origem: 'auto-criado' };
+  }
+  return { cofre: null, origem: 'nenhum' };
 }
 function conectar() {
   const r = descobrir(); cofre = r.cofre; origem = r.origem; erro = r.erro || ''; erroEscrita = '';

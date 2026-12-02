@@ -12,7 +12,8 @@ let contas = [];          // [{ id, nome, tipo, host, port, user, password, tls,
 let cacheEmails = {};     // id → [{ uid, assunto, de, para, data, lido, corpo }]
 let listeners = [];       // callbacks de atualização: (id) => void
 
-const CONTAS_FILE = path.join(__dirname, 'data', 'email-contas.json');
+const DATA_DIR = process.env.FURANA_DATA ? path.dirname(process.env.FURANA_DATA) : path.join(__dirname, 'data');
+const CONTAS_FILE = path.join(DATA_DIR, 'email-contas.json');
 
 function lerContas() {
   try { return JSON.parse(fs.readFileSync(CONTAS_FILE, 'utf8')); } catch { return []; }

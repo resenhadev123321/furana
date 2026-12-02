@@ -13,7 +13,8 @@ import { createRequire } from 'node:module';
 const requireGev = createRequire(import.meta.url);
 const nodeFetchGev = requireGev('node-fetch');
 
-const AQUI = path.dirname(fileURLToPath(import.meta.url));
+const AQUI_RAW = path.dirname(fileURLToPath(import.meta.url));
+const AQUI = AQUI_RAW.replace(/app\.asar([/\\]|$)/, 'app.asar.unpacked$1');
 
 // Olho de Deus sempre via Tor: roteia todas as requisições upstream pelo SOCKS5.
 try {
@@ -264,9 +265,49 @@ export async function iniciarGlobo({
   lerEnv(path.join(process.env.FURANA_ENV_DIR || AQUI, '.env'));
   lerEnv(path.join(gevDir, '.env'));
 
-  // Padrões públicos para que funções keyless funcionem sem configuração manual.
-  process.env.OVERPASS_UPSTREAMS ||= 'https://overpass-api.de/api/interpreter';
-  process.env.PHOTON_URL ||= 'https://photon.komoot.io/api';
+  // Herda chaves de IA configuradas na interface da Furana (data/settings.json)
+  try {
+    const dataBase = process.env.FURANA_DATA ? path.dirname(process.env.FURANA_DATA) : path.join(AQUI_RAW, 'data');
+    const st = JSON.parse(fs.readFileSync(path.join(dataBase, 'settings.json'), 'utf8'));
+    if (st?.gemini && !process.env.GEMINI_API_KEY) process.env.GEMINI_API_KEY = String(st.gemini).trim();
+    if (st?.openai && !process.env.OPENAI_API_KEY) process.env.OPENAI_API_KEY = String(st.openai).trim();
+  } catch {}
+
+  // APIs públicas/keyless pré-configuradas para o Olho de Deus funcionar 100% pronto fora da caixa
+  // (qualquer variável preenchida pelo usuário no .env continua tendo prioridade).
+  const DEFAULTS_GEV = {
+    OPENSKY_AUTH_MODE: 'anon',
+    OVERPASS_UPSTREAMS: 'https://overpass-api.de/api/interpreter,https://overpass.kumi.systems/api/interpreter',
+    PHOTON_URL: 'https://photon.komoot.io/api',
+    NOMINATIM_URL: 'https://nominatim.openstreetmap.org/search',
+    NOMINATIM_DAILY_CAP: '120',
+    VITE_AIS_LIVE_API_URL: '/api/vessels',
+    RADIO_PRIORITY_COUNTRIES: 'BR,US,GB,JP,DE,FR',
+    CCTV_TFL_ENABLED: '1',
+    CCTV_CALTRANS_DISTRICTS: '4,7,11,3',
+    CCTV_FINTRAFFIC_ENABLED: '1',
+    CCTV_DRIVEBC_ENABLED: '1',
+    CCTV_TXDOT_ENABLED: '1',
+    CCTV_TALLINN_ENABLED: '1',
+    CCTV_TARKTEE_ENABLED: '1',
+    CCTV_WARENDORF_ENABLED: '1',
+    CCTV_NSW_ENABLED: '1',
+    CCTV_CALGARY_ENABLED: '1',
+    CCTV_CATALONIA_ENABLED: '1',
+    CCTV_ICELAND_ENABLED: '1',
+    CCTV_HK_ENABLED: '1',
+    CCTV_KINGCOUNTY_ENABLED: '1',
+    CCTV_WSDOT_ENABLED: '1',
+    CCTV_VEGVESEN_ENABLED: '1',
+    CCTV_TORONTO_ENABLED: '1',
+    CCTV_TAIWAN_ENABLED: '1',
+    CCTV_A22_ENABLED: '1',
+    CCTV_QUEBEC_ENABLED: '1',
+    CCTV_WORLD_CAMERAS_ENABLED: '1',
+  };
+  for (const [k, v] of Object.entries(DEFAULTS_GEV)) {
+    if (!process.env[k]) process.env[k] = v;
+  }
 
   fs.mkdirSync(cacheDir, { recursive: true });
 

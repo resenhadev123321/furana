@@ -1,9 +1,9 @@
 /* Furana: abas de trabalho (calendário, mapa mental, tarefas, notas, estatísticas) e notificações */
-#abas{display:flex;gap:2px;padding:8px 12px 0;border-bottom:1px solid var(--ln);overflow-x:auto;flex:none;scrollbar-width:none}
-.aba{position:relative;background:none;border:0;padding:9px 14px;color:var(--mu);font-weight:600;font-size:13px;white-space:nowrap;border-radius:8px 8px 0 0;display:flex;gap:8px;align-items:center}
+#abas{display:flex;flex-wrap:wrap;gap:3px;padding:8px 10px 6px;border-bottom:1px solid var(--ln);overflow:visible;flex:none}
+.aba{position:relative;background:none;border:0;padding:6px 10px;color:var(--mu);font-weight:600;font-size:12.5px;white-space:nowrap;border-radius:8px;display:flex;gap:6px;align-items:center}
 .aba:hover{color:var(--tx);background:#12121a}
 .aba[aria-selected=true]{color:var(--tx)}
-.aba[aria-selected=true]::after{content:'';position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:2px;background:var(--lv)}
+.aba[aria-selected=true]::after{content:'';position:absolute;left:8px;right:8px;bottom:0;height:2.5px;border-radius:2px;background:var(--lv)}
 .aba i{font-style:normal;font-size:11px;line-height:18px;background:#1d1d27;color:#cfcfda;border-radius:999px;padding:0 7px;min-width:20px;text-align:center}
 .aba i[hidden]{display:none}
 .vista{display:none;flex:1;min-height:0;flex-direction:column;gap:12px;padding:14px 16px 180px;overflow:auto;scrollbar-width:thin;scrollbar-color:#23232c transparent}
@@ -449,26 +449,27 @@ body[data-tema=claro] .sp-btn { background: var(--pn); border-color: var(--ln); 
 body[data-tema=claro] .cfg-modelo-prov{color:var(--mu);background:var(--pn-2);border-color:var(--ln)}
 
 /* ---------- configurações: layout em seções ---------- */
-.cfg-layout { display: grid; grid-template-columns: 238px minmax(0, 1fr); gap: 18px; align-items: start; }
-.cfg-nav { position: sticky; top: 8px; display: flex; flex-direction: column; gap: 4px; background: var(--pn); border: 1px solid var(--ln); border-radius: 12px; padding: 8px; }
-.cfg-nav-item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 10px; border: 1px solid transparent; border-radius: 9px; background: none; color: var(--mu); cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.cfg-layout { display: grid; grid-template-columns: 204px minmax(0, 1fr); gap: 16px; align-items: start; }
+.cfg-nav { position: sticky; top: 8px; display: flex; flex-direction: column; gap: 4px; background: var(--pn); border: 1px solid var(--ln); border-radius: 12px; padding: 8px; min-width: 0; }
+.cfg-nav-item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border: 1px solid transparent; border-radius: 9px; background: none; color: var(--mu); cursor: pointer; transition: background .15s, border-color .15s, color .15s; min-width: 0; }
 .cfg-nav-item:hover { background: #1a1a24; color: var(--tx); }
 .cfg-nav-item.on { background: color-mix(in srgb, var(--lv) 14%, transparent); border-color: color-mix(in srgb, var(--lv) 45%, transparent); color: var(--tx); }
-.cfg-nav-ic { font-size: 17px; line-height: 1; }
+.cfg-nav-ic { font-size: 17px; line-height: 1; flex: none; }
 .cfg-nav-tx { display: flex; flex-direction: column; min-width: 0; }
 .cfg-nav-tx b { font-size: 12.5px; font-weight: 650; }
 .cfg-nav-tx small { font-size: 10.5px; color: var(--mu); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cfg-paineis { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.cfg-sec { display: flex; flex-direction: column; gap: 16px; }
+.cfg-sec { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .cfg-sec[hidden] { display: none !important; }
 .cfg-card-selo { margin-left: auto; }
 body[data-tema=claro] .cfg-nav { background: var(--pn); border-color: var(--ln); }
 body[data-tema=claro] .cfg-nav-item:hover { background: var(--pn-2); color: var(--tx); }
-@media (max-width: 820px) {
-  .cfg-layout { grid-template-columns: 1fr; }
-  .cfg-nav { position: static; flex-direction: row; overflow-x: auto; }
-  .cfg-nav-item { width: auto; flex: none; }
+@media (max-width: 1460px) {
+  .cfg-layout { grid-template-columns: 1fr; gap: 12px; }
+  .cfg-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .cfg-nav-item { width: auto; flex: 0 0 auto; padding: 7px 11px; }
   .cfg-nav-tx small { display: none; }
+  .cfg-ww-grid { grid-template-columns: 1fr; }
 }
 
 /* ---------- configurações: Home Assistant ---------- */

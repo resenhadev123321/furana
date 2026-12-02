@@ -72,3 +72,23 @@
   .nu-grade{grid-template-columns:1fr}
   .nu-tarefa{grid-template-columns:1fr auto}
 }
+/* tema claro para aba Núcleo */
+body[data-tema=claro] .nu-abas button{background:var(--pn-2);color:var(--mu);border-color:var(--ln)}
+body[data-tema=claro] .nu-abas button:hover{color:var(--tx);border-color:var(--ln-2)}
+body[data-tema=claro] .nu-abas button[aria-pressed=true]{background:var(--lv);border-color:var(--lv);color:#fff}
+body[data-tema=claro] .nu-chip{background:var(--pn-2);border-color:var(--ln);color:var(--mu-2)}
+body[data-tema=claro] .nu-card,
+body[data-tema=claro] .nu-form,
+body[data-tema=claro] .nu-item,
+body[data-tema=claro] .nu-det,
+body[data-tema=claro] .nu-agente{background:var(--pn);border-color:var(--ln);color:var(--tx)}
+body[data-tema=claro] .nu-form input,
+body[data-tema=claro] .nu-form select,
+body[data-tema=claro] .nu-form textarea,
+body[data-tema=claro] .nu-tarefa,
+body[data-tema=claro] .nu-det pre{background:var(--pn-2);border-color:var(--ln);color:var(--tx)}
+body[data-tema=claro] .nu-item p,
+body[data-tema=claro] .nu-tabela .nu-tr{color:var(--mu-2)}
+body[data-tema=claro] .nu-tabela .nu-tr:nth-child(odd){background:var(--pn-2)}
+body[data-tema=claro] .nu-tag{background:var(--pn-2);border-color:var(--ln);color:var(--mu-2)}
+body[data-tema=claro] .nu-prog{background:var(--ln)}

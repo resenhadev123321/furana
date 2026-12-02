@@ -310,6 +310,7 @@ async function focarJanela(titulo, opcoes) {
     candidatos.sort((a, b) => (b.width * b.height) - (a.width * a.height));
     const melhor = candidatos[0];
     ativarJanelaX11(melhor.handle);
+    ativarJanelaWin(melhor.handle);
     try { await melhor.win.focus(); } catch {}
     await dorme(60);
     return anexarScreenshotSePedido({ ok: true, janela: melhor.titulo, width: melhor.width, height: melhor.height }, opcoes);
@@ -344,9 +345,21 @@ function resolverFlatpak(nome) {
   return null;
 }
 
-function comandoExiste(cmd) {
+function ativarJanelaWin(handle) {
+  if (process.platform !== 'win32' || !handle) return false;
   try {
-    execFileSync('which', [cmd], { stdio: 'ignore', timeout: 1000 });
+    const h = Number(handle) || 0;
+    if (!h) return false;
+    const ps = `Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public class W{[DllImport("user32.dll")]public static extern bool ShowWindow(IntPtr h,int n);[DllImport("user32.dll")]public static extern bool SetForegroundWindow(IntPtr h);}'; [W]::ShowWindow([IntPtr]${h}, 9); [W]::SetForegroundWindow([IntPtr]${h})`;
+    execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 2500, stdio: 'ignore', windowsHide: true });
+    return true;
+  } catch { return false; }
+}
+
+function comandoExiste(cmd) {
+  const bin = process.platform === 'win32' ? 'where' : 'which';
+  try {
+    execFileSync(bin, [cmd], { stdio: 'ignore', timeout: 1000, windowsHide: true });
     return true;
   } catch {
     return false;

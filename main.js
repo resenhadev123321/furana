@@ -160,13 +160,25 @@ function menu() {
   return abrir;
 }
 
-// Abre o God's Eye View (Olho de Deus) sempre roteado pelo Tor.
-function abrirGlobo() {
-  try { if (tor && tor.garantirTor) tor.garantirTor().catch(() => {}); } catch {}
+// Abre o God's Eye View (Olho de Deus). Mantém loopback local direto e roteia tráfego externo pelo Tor quando pronto.
+async function abrirGlobo() {
   const u = `http://127.0.0.1:${process.env.FURANA_GLOBE_PORT || 4173}`;
   const ses = session.fromPartition('persist:globo-tor');
-  try { ses.setProxy({ proxyRules: 'socks5://127.0.0.1:9050' }); } catch {}
-  const w = new BrowserWindow({ width: 1280, height: 820, title: 'God\'s Eye View', autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, session: ses } });
+  let torAtivo = false;
+  try {
+    if (tor && tor.torPronto) torAtivo = await tor.torPronto();
+    if (!torAtivo && tor && tor.garantirTor) tor.garantirTor().catch(() => {});
+  } catch {}
+  try {
+    await ses.setProxy(torAtivo
+      ? { proxyRules: 'socks5://127.0.0.1:9050', proxyBypassRules: '127.0.0.1,localhost,<local>' }
+      : { mode: 'direct' });
+  } catch {}
+  const w = new BrowserWindow({
+    width: 1280, height: 820, title: 'God\'s Eye View', backgroundColor: '#07070a', autoHideMenuBar: true,
+    icon: path.join(__dirname, 'build', 'furana-icon.png'),
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, session: ses }
+  });
   w.loadURL(u);
   return w;
 }

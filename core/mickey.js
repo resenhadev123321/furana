@@ -3,7 +3,11 @@
    Usa o binário `mickey` (https://github.com/EduardoMG12/mickey). */
 const { execFile } = require('child_process');
 
-function bin() { try { require('child_process').execFileSync('which', ['mickey'], { stdio: 'ignore', timeout: 1000 }); return 'mickey'; } catch { return null; } }
+function bin() {
+  const cmd = process.platform === 'win32' ? 'where' : 'which';
+  const alvo = process.platform === 'win32' ? 'mickey.exe' : 'mickey';
+  try { require('child_process').execFileSync(cmd, [alvo], { stdio: 'ignore', timeout: 1000, windowsHide: true }); return alvo; } catch { return null; }
+}
 
 function executar(args, timeout = 15000) {
   const b = bin();

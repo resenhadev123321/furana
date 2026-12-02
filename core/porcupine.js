@@ -6,7 +6,8 @@ const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const MODELO_DIR = path.join(__dirname, '..', 'data', 'porcupine');
+const DATA_BASE = process.env.FURANA_DATA ? path.dirname(process.env.FURANA_DATA) : path.join(__dirname, '..', 'data');
+const MODELO_DIR = path.join(DATA_BASE, 'porcupine');
 const PYTHON = process.platform === 'win32' ? 'python' : 'python3';
 
 function pythonDoProjeto() {

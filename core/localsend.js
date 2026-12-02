@@ -3,7 +3,11 @@
    Usa o binário `localsend-cli` (https://github.com/localsend/localsend). */
 const { execFile } = require('child_process');
 
-function bin() { try { require('child_process').execFileSync('which', ['localsend-cli'], { stdio: 'ignore', timeout: 1000 }); return 'localsend-cli'; } catch { return null; } }
+function bin() {
+  const cmd = process.platform === 'win32' ? 'where' : 'which';
+  const alvo = process.platform === 'win32' ? 'localsend-cli.exe' : 'localsend-cli';
+  try { require('child_process').execFileSync(cmd, [alvo], { stdio: 'ignore', timeout: 1000, windowsHide: true }); return alvo; } catch { return null; }
+}
 
 async function estado() {
   const b = bin();
