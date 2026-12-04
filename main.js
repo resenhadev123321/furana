@@ -1,6 +1,7 @@
 // Furana — app de desktop (Electron). Abre a interface numa janela própria; a ponte (server.js) roda dentro do app.
-const { app, BrowserWindow, Menu, shell, session, desktopCapturer, dialog, systemPreferences, clipboard } = require('electron');
+const { app, BrowserWindow, Menu, shell, session, desktopCapturer, dialog, systemPreferences, clipboard, ipcMain, screen, globalShortcut } = require('electron');
 const path = require('path'), fs = require('fs'), net = require('net');
+const { execFile } = require('child_process');
 let autoUpdater = null;
 try { ({ autoUpdater } = require('electron-updater')); } catch (e) { console.warn('autoUpdater não disponível:', e.message); }
 let tor = null;
@@ -8,7 +9,7 @@ try { tor = require('./tor.js'); } catch (e) { console.warn('Tor não disponíve
 
 const PORT = +process.env.FURANA_PORT || 3741; // porta fixa: o navegador interno guarda as preferências por endereço
 const ORIGEM = `http://127.0.0.1:${PORT}`;
-let win = null, ponte = null, pastaConfig = __dirname;
+let win = null, islandWin = null, ponte = null, pastaConfig = __dirname, saindoApp = false, micAtalhoAtual = '';
 
 // Registro de inicialização (userData/furana-app.log): se o app não abrir, o motivo fica aqui.
 const arqLog = () => path.join(app.getPath('userData'), 'furana-app.log');
@@ -147,7 +148,18 @@ function menu() {
       { label: 'Escolher o cofre do Obsidian…', click: () => escolherCofre().catch(e => falha('Não consegui configurar o Obsidian.', e)) },
       { type: 'separator' },
       { label: 'Cadastrar meu rosto…', click: () => win?.loadURL(ORIGEM + '/enroll.html') },
+      { label: 'Resetar senha e rosto…', click: async () => {
+        const r = await dialog.showMessageBox(win || undefined, {
+          type: 'question', title: 'Furana', buttons: ['Resetar agora', 'Cancelar'], defaultId: 1, cancelId: 1,
+          message: 'Resetar a senha e o rosto cadastrados?',
+          detail: 'Na próxima tela você poderá criar uma nova senha e cadastrar o rosto novamente.',
+        });
+        if (r.response !== 0 || !win || win.isDestroyed()) return;
+        try { await win.webContents.executeJavaScript("localStorage.removeItem('furana_auth_v1');"); } catch {}
+        win.loadURL(ORIGEM + '/lock.html');
+      } },
       { label: 'Abrir God\'s Eye View (Globo 3D)', click: () => abrirGlobo() },
+      { label: 'Mostrar/ocultar Barra Superior (Island Bar)', click: () => { if (islandWin && !islandWin.isDestroyed()) islandWin.close(); else criarIslandBar(); } },
       { label: 'Bloquear agora', click: () => win?.loadURL(ORIGEM + '/lock.html') },
       { type: 'separator' },
       { label: 'Recarregar', accelerator: 'CmdOrCtrl+R', click: () => win?.reload() },
@@ -192,6 +204,152 @@ function lerSettingFurana(chave, padrao = false) {
   } catch { return padrao; }
 }
 
+const ISLAND_MAX_W = 560, ISLAND_MAX_H = 400;
+let islandCurW = 142, islandCurH = 50;
+function islandBarAtiva() {
+  const cfg = lerSettingFurana('islandBar', { ativa: true });
+  return !cfg || cfg.ativa !== false;
+}
+function janelaPrincipalEmFrente() {
+  return Boolean(win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() && win.isFocused());
+}
+function calcularBoundsIsland(posicao = 'centro') {
+  const wa = screen.getPrimaryDisplay().workArea;
+  const w = process.platform === 'linux' ? Math.min(ISLAND_MAX_W, Math.max(138, islandCurW + 20)) : ISLAND_MAX_W;
+  const h = process.platform === 'linux' ? Math.min(ISLAND_MAX_H, Math.max(46, islandCurH + 16)) : ISLAND_MAX_H;
+  let x = Math.round(wa.x + (wa.width - w) / 2);
+  if (posicao === 'esquerda') x = wa.x + 16;
+  else if (posicao === 'direita') x = wa.x + wa.width - w - 16;
+  const y = wa.y + 4;
+  return { x, y, width: w, height: h };
+}
+function sincronizarVisibilidadeIsland() {
+  if (!islandWin || islandWin.isDestroyed()) return;
+  if (!islandBarAtiva() || janelaPrincipalEmFrente()) {
+    try { if (islandWin.isVisible()) islandWin.hide(); } catch {}
+  } else {
+    try {
+      const cfg = lerSettingFurana('islandBar', { posicao: 'centro', sempreNoTopo: true }) || {};
+      const topo = cfg.sempreNoTopo !== false;
+      try { islandWin.setAlwaysOnTop(topo, topo ? 'screen-saver' : 'normal', 1); } catch {}
+      try { islandWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {}
+      if (!islandWin.isVisible()) islandWin.showInactive();
+      if (topo) try { islandWin.moveTop(); } catch {}
+      posicionarIsland(cfg.posicao || 'centro');
+    } catch {}
+  }
+}
+let _syncIslandT = null;
+function agendarSyncIsland(ms = 90) {
+  clearTimeout(_syncIslandT);
+  _syncIslandT = setTimeout(sincronizarVisibilidadeIsland, ms);
+}
+function posicionarIsland(posicao = 'centro') {
+  if (!islandWin || islandWin.isDestroyed()) return;
+  try {
+    const b = calcularBoundsIsland(posicao);
+    if (process.platform === 'linux') islandWin.setBounds(b, false);
+    else islandWin.setPosition(b.x, b.y, false);
+  } catch {}
+}
+
+function criarIslandBar() {
+  if (islandWin && !islandWin.isDestroyed()) { sincronizarVisibilidadeIsland(); return islandWin; }
+  const cfg = Object.assign({ ativa: true, posicao: 'centro', estilo: 'vidro', sempreNoTopo: true }, lerSettingFurana('islandBar', {}) || {});
+  const topo = cfg.sempreNoTopo !== false;
+  const b = calcularBoundsIsland(cfg.posicao);
+  islandWin = new BrowserWindow({
+    width: b.width,
+    height: b.height,
+    x: b.x,
+    y: b.y,
+    show: false,
+    frame: false,
+    transparent: true,
+    resizable: process.platform === 'linux',
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: topo,
+    hasShadow: false,
+    backgroundColor: '#00000000',
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      backgroundThrottling: false,
+      preload: path.join(__dirname, 'preload-island.js'),
+    },
+  });
+  try { islandWin.setAlwaysOnTop(topo, topo ? 'screen-saver' : 'normal', 1); } catch {}
+  try { islandWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {}
+  if (process.platform !== 'linux') {
+    try { islandWin.setIgnoreMouseEvents(true, { forward: true }); } catch {}
+  }
+  posicionarIsland(cfg.posicao);
+  islandWin.webContents.setWindowOpenHandler(({ url }) => { if (abrirLink) abrirLink(url); return { action: 'deny' }; });
+  islandWin.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(ORIGEM)) { e.preventDefault(); if (abrirLink) abrirLink(url); } });
+  islandWin.on('closed', () => { islandWin = null; });
+  islandWin.webContents.once('did-finish-load', () => sincronizarVisibilidadeIsland());
+  islandWin.loadURL(ORIGEM + '/island.html');
+  reg('Barra Superior (Island Bar) criada.');
+  return islandWin;
+}
+
+function atualizarIsland(payload = {}) {
+  const cfg = payload.islandBar || null;
+  if (cfg && cfg.ativa === false) {
+    try { if (islandWin && !islandWin.isDestroyed()) islandWin.close(); } catch {}
+    return;
+  }
+  if (!islandWin || islandWin.isDestroyed()) {
+    if (cfg && cfg.ativa === true) {
+      const w = criarIslandBar();
+      w?.webContents.once('did-finish-load', () => {
+        try { w.webContents.send('island:sync', payload); } catch {}
+        sincronizarVisibilidadeIsland();
+      });
+    }
+    return;
+  }
+  if (cfg) {
+    if (cfg.sempreNoTopo !== undefined) {
+      const topo = cfg.sempreNoTopo !== false;
+      try { islandWin.setAlwaysOnTop(topo, topo ? 'floating' : 'normal'); } catch {}
+    }
+    if (cfg.posicao) posicionarIsland(cfg.posicao);
+  }
+  try { islandWin.webContents.send('island:sync', payload); } catch {}
+  if ((payload.furanaReply || payload.notify) && !janelaPrincipalEmFrente() && islandBarAtiva()) {
+    try {
+      const cfgAtual = lerSettingFurana('islandBar', { posicao: 'centro', sempreNoTopo: true }) || {};
+      const topo = cfgAtual.sempreNoTopo !== false;
+      try { islandWin.setAlwaysOnTop(topo, topo ? 'screen-saver' : 'normal', 1); } catch {}
+      if (!islandWin.isVisible()) islandWin.showInactive();
+      if (topo) try { islandWin.moveTop(); } catch {}
+      posicionarIsland(cfgAtual.posicao || 'centro');
+    } catch {}
+  } else {
+    sincronizarVisibilidadeIsland();
+  }
+}
+
+ipcMain.on('island:mouse', (_e, ignore) => {
+  if (process.platform === 'linux') return;
+  try { if (islandWin && !islandWin.isDestroyed()) islandWin.setIgnoreMouseEvents(Boolean(ignore), { forward: true }); } catch {}
+});
+
+ipcMain.on('island:size', (_e, w, h) => {
+  islandCurW = Math.max(100, Math.min(ISLAND_MAX_W, Number(w) || 122));
+  islandCurH = Math.max(30, Math.min(ISLAND_MAX_H, Number(h) || 34));
+  if (process.platform === 'linux' && islandWin && !islandWin.isDestroyed()) {
+    const cfg = lerSettingFurana('islandBar', { posicao: 'centro' }) || {};
+    posicionarIsland(cfg.posicao || 'centro');
+  }
+});
+
 function janela(abrir, ocultar = false) {
   win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 980, minHeight: 640, backgroundColor: '#0b0b10', title: 'Furana', autoHideMenuBar: true,
@@ -203,7 +361,20 @@ function janela(abrir, ocultar = false) {
   });
   win.webContents.setWindowOpenHandler(({ url }) => { abrir(url); return { action: 'deny' }; }); // links de fontes abrem no navegador
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(ORIGEM)) { e.preventDefault(); abrir(url); } });
-  win.on('closed', () => { win = null; });
+  win.on('close', e => {
+    if (!saindoApp && islandBarAtiva()) {
+      e.preventDefault();
+      win.hide();
+      sincronizarVisibilidadeIsland();
+    }
+  });
+  win.on('focus', () => agendarSyncIsland(40));
+  win.on('show', () => agendarSyncIsland(40));
+  win.on('restore', () => agendarSyncIsland(80));
+  win.on('minimize', () => agendarSyncIsland(90));
+  win.on('hide', () => agendarSyncIsland(40));
+  win.on('blur', () => agendarSyncIsland(90));
+  win.on('closed', () => { win = null; if (saindoApp) { try { if (islandWin && !islandWin.isDestroyed()) islandWin.close(); } catch {} } else { sincronizarVisibilidadeIsland(); } });
   win.webContents.on('did-fail-load', (_e, cod, desc, url, principal) => {
     if (!principal) return;
     reg('A janela não carregou', url, cod, desc);
@@ -254,7 +425,7 @@ else {
   });
   app.on('second-instance', () => {
     reg('Segunda abertura detectada.');
-    if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+    if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); sincronizarVisibilidadeIsland(); }
     else if (abrirLink) janela(abrirLink); // a Furana já estava rodando, mas sem janela: abre uma
   });
   if (process.platform === 'win32') app.setAppUserModelId('com.furana.assistente'); // notificações Windows
@@ -268,6 +439,10 @@ else {
       try { preparar(); } catch (e) { dialog.showErrorBox('Furana', 'Não consegui preparar as pastas do app:\n' + e.message); return app.quit(); }
       if (process.platform === 'darwin') systemPreferences.askForMediaAccess('microphone').catch(() => {});
       // No Linux (Bazzite/Fedora): a permissão de microfone é concedida pelo PipeWire/PulseAudio do sistema
+      if (process.platform === 'linux') {
+        // Alguns headsets USB (ex.: Fuxi-H3) expõem Mic,0 e Mic,1 no ALSA e o PipeWire deixa Mic,0 em 0% (silêncio total).
+        execFile('bash', ['-c', "for c in /proc/asound/card*; do [ -d \"$c\" ] || continue; id=$(basename \"$c\" | sed 's/card//'); amixer -c \"$id\" get 'Mic',0 2>/dev/null | grep -q '\\[0%\\]' && amixer -c \"$id\" get 'Mic',1 >/dev/null 2>&1 && amixer -c \"$id\" set 'Mic',0 100% cap >/dev/null 2>&1; done"], () => {});
+      }
       permissoes();
       reg('Pastas prontas; iniciando a ponte.');
       global.furanaClipboardWrite = (texto) => {
@@ -290,6 +465,12 @@ else {
       else { app.setLoginItemSettings({ openAtLogin: false }); }
       const ocultar = !abrirJanelaAoIniciar && iniciarOculto;
       janela(abrir, ocultar); reg('Janela criada' + (ocultar ? ' (em segundo plano)' : '') + '.');
+      const cfgIsland = lerSettingFurana('islandBar', { ativa: true, posicao: 'centro', estilo: 'vidro', sempreNoTopo: true });
+      if (!cfgIsland || cfgIsland.ativa !== false) criarIslandBar();
+      screen.on('display-metrics-changed', () => {
+        const atual = lerSettingFurana('islandBar', { posicao: 'centro' }) || {};
+        posicionarIsland(atual.posicao || 'centro');
+      });
       // Atualização automática via GitHub
       try {
         autoUpdater.autoDownload = true;
@@ -307,12 +488,91 @@ else {
           abrirJanela: () => {
             if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
             else { janela(abrir); }
+            sincronizarVisibilidadeIsland();
           },
           abrirExterno: u => shell.openExternal(u),
           abrirCaminho: p => shell.openPath(p),
           abrirGlobo: () => abrirGlobo(),
+          atualizarIsland: payload => atualizarIsland(payload),
+          atualizarAtalhoMic: atalho => registrarAtalhoMic(atalho),
+          sairApp: () => { saindoApp = true; app.quit(); },
         });
       } catch (e) { reg('Não configurei as ações do Stream Deck:', e); }
+function acceleratorParaGnome(acc) {
+  if (!acc) return '';
+  const parts = String(acc).split('+').map(s => s.trim()).filter(Boolean);
+  if (!parts.length) return '';
+  const mods = [];
+  let key = '';
+  for (const p of parts) {
+    if (/^(CommandOrControl|Ctrl|Control)$/i.test(p)) mods.push('<Primary>');
+    else if (/^Alt$/i.test(p)) mods.push('<Alt>');
+    else if (/^Shift$/i.test(p)) mods.push('<Shift>');
+    else if (/^Super|Meta$/i.test(p)) mods.push('<Super>');
+    else key = p.length === 1 ? p.toLowerCase() : p;
+  }
+  return key ? mods.join('') + key : '';
+}
+
+function sincronizarAtalhoGnome(acc) {
+  if (process.platform !== 'linux' || !process.env.WAYLAND_DISPLAY) return;
+  const gnomeBase = 'org.gnome.settings-daemon.plugins.media-keys';
+  const furanaPath = '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/furana-mic/';
+  const binding = acceleratorParaGnome(acc);
+  execFile('gsettings', ['get', gnomeBase, 'custom-keybindings'], (err, stdout) => {
+    if (err) return;
+    let lista = [];
+    try { lista = JSON.parse(String(stdout || '[]').replace(/'/g, '"').replace(/^@as\s+/, '')); } catch {}
+    if (!Array.isArray(lista)) lista = [];
+    if (!binding) {
+      const nova = lista.filter(x => x !== furanaPath);
+      const val = nova.length ? '[' + nova.map(x => `'${x}'`).join(', ') + ']' : '@as []';
+      execFile('gsettings', ['set', gnomeBase, 'custom-keybindings', val], () => {});
+      return;
+    }
+    if (!lista.includes(furanaPath)) {
+      const nova = [...lista, furanaPath];
+      const val = '[' + nova.map(x => `'${x}'`).join(', ') + ']';
+      execFile('gsettings', ['set', gnomeBase, 'custom-keybindings', val], () => {});
+    }
+    const schema = `${gnomeBase}.custom-keybinding:${furanaPath}`;
+    const cmd = `curl -s -X POST http://127.0.0.1:${PORT}/api/island/mic`;
+    execFile('gsettings', ['set', schema, 'name', 'Furana Microfone'], () => {
+      execFile('gsettings', ['set', schema, 'command', cmd], () => {
+        execFile('gsettings', ['set', schema, 'binding', binding], () => {
+          reg('Atalho GNOME Wayland registrado:', binding);
+        });
+      });
+    });
+  });
+}
+
+function registrarAtalhoMic(atalho) {
+  try {
+    if (micAtalhoAtual) {
+      try { globalShortcut.unregister(micAtalhoAtual); } catch {}
+      micAtalhoAtual = '';
+    }
+    const acc = String(atalho || '').trim();
+    sincronizarAtalhoGnome(acc);
+    if (!acc) return true;
+    const ok = globalShortcut.register(acc, async () => {
+      try {
+        const r = await fetch(`${ORIGEM}/api/island/mic`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+        const j = await r.json().catch(() => ({}));
+        if (j && j.ok) atualizarIsland({ micMudo: Boolean(j.mudo) });
+      } catch {}
+    });
+    if (ok) { micAtalhoAtual = acc; reg('Atalho de microfone registrado:', acc); }
+    else reg('Não consegui registrar o atalho de microfone:', acc);
+    return ok;
+  } catch (e) {
+    reg('Atalho global de microfone indisponível:', e?.message || e);
+    return false;
+  }
+}
+
+      registrarAtalhoMic(lerSettingFurana('micAtalho', 'CommandOrControl+Shift+M'));
       ponte.aguardarInicio().then(async ok => { // não achou o OpenCode sozinho? pergunta onde está (uma vez por abertura)
         if (ok || !ponte.estadoOpenCode().naoAchou) return;
         const r = await dialog.showMessageBox(win || undefined, { type: 'question', title: 'Furana', buttons: ['Localizar o OpenCode…', 'Agora não'], defaultId: 0, cancelId: 1,
@@ -322,6 +582,7 @@ else {
       app.on('activate', () => { if (!win) janela(abrir); });
     } catch (e) { falha('A Furana não conseguiu iniciar.', e); app.quit(); }
   });
+  app.on('before-quit', () => { saindoApp = true; });
   app.on('window-all-closed', () => app.quit());
-  app.on('will-quit', () => { try { ponte?.pararNucleo?.(); } catch {} try { ponte?.pararOpenCode(); } catch {} });
+  app.on('will-quit', () => { saindoApp = true; try { globalShortcut.unregisterAll(); } catch {} try { if (islandWin && !islandWin.isDestroyed()) islandWin.destroy(); } catch {} try { ponte?.pararNucleo?.(); } catch {} try { ponte?.pararOpenCode(); } catch {} });
 }

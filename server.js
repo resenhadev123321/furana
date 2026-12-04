@@ -55,6 +55,7 @@ const porcupine = require('./core/porcupine'); // Picovoice Porcupine: wake word
 const sherpaonnx = require('./core/sherpaonnx'); // sherpa-onnx: reconhecimento offline + wake word
 const localsend = require('./core/localsend'); // compartilhamento de arquivos/texto na rede local (LocalSend)
 const mickey = require('./core/mickey'); // KVM: compartilhamento de teclado/mouse entre PCs (Mickey)
+const integracoesRepos = require('./core/integracoes-repos'); // Netryx-Astra, aimap, voidaccess, ipinfo, open-notebook, ai-job-search, strix, ComfyUI
 
 const PORT = +process.env.FURANA_PORT || 3000;
 // Porta própria para não reutilizar um servidor V1 já aberto por outra instalação do OpenCode.
@@ -1109,10 +1110,352 @@ const lerDados = () => { try { return JSON.parse(fs.readFileSync(DATA_FILE, 'utf
 const PRECISA = /agenda|calend|compromiss|reuni|evento|marc|marq|desmarc|remarc|lembr|alarm|amanh|hoje|semana|m[eê]s\b|hor[aá]rio|livre|dispon|tarefa|prazo|kanban|pend[eê]n|mapa|nota|anot/i;
 const PRECISA_EMAIL = /email|e-mail|caixa.*entrada|inbox|mensagem.*recebid|correio|mail/i;
 const PRECISA_SPOTIFY = /spotify|m[uú]sica|toca|toque|play|playlist|pausar|pause|volume|faixa|can[cç][aã]o|álbum|artista/i;
-const PRECISA_PC = /pc|computador|mouse|teclado|janela|discord|abrir|clicar|digitar|tela|screenshot|controle|desktop/i;
-const PRECISA_PENTEST = /pentest|metasploit|wireshark|aircrack|hydra|burp|john|sherlock|red.?tiger|seguran[çc]a ofensiva|portscan|nmap|vulnerabilid|exploit|osint|recon/i;
+const PRECISA_PC = /\b(?:pc|computador|mouse|teclado|janela|discord|clicar|digitar|screenshot|print\s+da\s+tela|captur(?:ar|e)\s+(?:a\s+)?tela|ver\s+(?:a\s+)?tela|olhar\s+(?:a\s+)?tela|compartilhar\s+(?:a\s+)?tela|controle(?:\s+do\s+pc)?|desktop)\b/i;
+const PRECISA_PENTEST = /pentest|metasploit|wireshark|aircrack|hydra|burp|john|sherlock|red.?tiger|seguran[çc]a ofensiva|portscan|nmap|vulnerabilid|exploit|osint|recon|aimap|voidaccess|strix|ipinfo/i;
+const PRECISA_REPOS = /ipinfo|netryx|astra|aimap|voidaccess|open.?notebook|notebooklm|ai.?job.?search|vagas?\b|strix|comfyui|geolocaliz|consulta.?ip/i;
 const PRECISA_LOCALSEND = /localsend|enviar arquivo|compartilhar arquivo|mandar arquivo|transferir arquivo|enviar pasta/i;
 const PRECISA_MICKEY = /mickey|kvm|compartilhar teclado|compartilhar mouse|trocar de pc|mudar de computador|outro pc|outro computador/i;
+const PRECISA_LOCAL = /\b(clima|tempo|temperatura|previs[aã]o|chuva|calor|frio|onde\s+estou|minha\s+localiza[çc][aã]o|minha\s+cidade|perto\s+de\s+mim|pr[oó]ximo\s+(?:a\s+mim|aqui|de\s+mim)|aqui\s+na\s+cidade|restaurante|farm[aá]cia|hospital|mercado|posto|padaria|shopping|hotel|endereco|endere[çc]o|rota|mapa)\b/i;
+const PRECISA_PESQUISA = /\b(pesquis[ae]|busqu[ae]|buscar|procur[ae]|encontr[ae]|o\s+que\s+[eé]|quem\s+[eé]|quais\s+s[aã]o|onde\s+fica|como\s+funciona|not[ií]cia|foto|imagem|site|link|pre[çc]o|cota[çc][aã]o|d[oó]lar|clima|temperatura|previs[aã]o|melhores|perto\s+de\s+mim|pr[oó]ximo)\b/i;
+
+async function obterLocalizacaoPC(forcar = false) {
+  if (!forcar && global._pcLocationCache && Date.now() - global._pcLocationCache.em < 30 * 60e3) {
+    return global._pcLocationCache.dados;
+  }
+  const padrao = { ok: false, lat: -23.5505, lon: -46.6333, city: 'São Paulo', regionName: 'São Paulo', country: 'Brasil', timezone: 'America/Sao_Paulo' };
+  try {
+    const ss = lerSettings();
+    if (ss.localizacaoManual && ss.localizacaoManual.city) {
+      const d = { ok: true, ...padrao, ...ss.localizacaoManual, origem: 'manual' };
+      global._pcLocationCache = { em: Date.now(), dados: d };
+      return d;
+    }
+  } catch {}
+  try {
+    const r = await fetch('http://ip-api.com/json/?fields=status,country,countryCode,regionName,city,lat,lon,timezone,isp', { signal: AbortSignal.timeout(4000) });
+    if (r.ok) {
+      const g = await r.json();
+      if (g && g.status === 'success' && Number.isFinite(g.lat) && Number.isFinite(g.lon)) {
+        const d = {
+          ok: true,
+          lat: g.lat,
+          lon: g.lon,
+          city: g.city || g.regionName || padrao.city,
+          regionName: g.regionName || '',
+          country: g.country || '',
+          timezone: g.timezone || padrao.timezone,
+          origem: 'ip',
+        };
+        global._pcLocationCache = { em: Date.now(), dados: d };
+        return d;
+      }
+    }
+  } catch {}
+  global._pcLocationCache = { em: Date.now(), dados: padrao };
+  return padrao;
+}
+
+async function obterClimaParaLocal(loc) {
+  const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`;
+  const rW = await fetch(wUrl, { signal: AbortSignal.timeout(5500) });
+  if (!rW.ok) throw new Error('HTTP ' + rW.status);
+  const j = await rW.json();
+  const wmo = c => {
+    if (c === 0) return 'Céu limpo';
+    if (c <= 3) return 'Parcialmente nublado';
+    if (c === 45 || c === 48) return 'Neblina';
+    if (c >= 51 && c <= 57) return 'Garoa';
+    if (c >= 61 && c <= 67) return 'Chuva';
+    if (c >= 71 && c <= 77) return 'Neve';
+    if (c >= 80 && c <= 82) return 'Pancadas de chuva';
+    if (c >= 95) return 'Tempestade';
+    return 'Nublado';
+  };
+  const temp = Math.round(j.current?.temperature_2m ?? 0);
+  const sensacao = Math.round(j.current?.apparent_temperature ?? temp);
+  const umidade = Math.round(j.current?.relative_humidity_2m ?? 0);
+  const vento = Math.round(j.current?.wind_speed_10m ?? 0);
+  const cond = wmo(Number(j.current?.weather_code ?? 0));
+  const min = Math.round(j.daily?.temperature_2m_min?.[0] ?? temp);
+  const max = Math.round(j.daily?.temperature_2m_max?.[0] ?? temp);
+  const agoraHora = new Date().getHours();
+  const times = j.hourly?.time || [];
+  const temps = j.hourly?.temperature_2m || [];
+  const probs = j.hourly?.precipitation_probability || [];
+  const hours = [];
+  for (let i = 0; i < times.length && hours.length < 4; i++) {
+    const h = parseInt(String(times[i]).slice(11, 13), 10);
+    if (Number.isFinite(h) && h > agoraHora) {
+      hours.push([`${String(h).padStart(2, '0')}h`, Math.round(temps[i] ?? temp), `${Math.round(probs[i] ?? 0)}%`]);
+    }
+  }
+  return { ok: true, temp, sensacao, umidade, vento, cond, city: loc.city, regionName: loc.regionName, country: loc.country, lat: loc.lat, lon: loc.lon, min, max, hours };
+}
+
+function extrairQueryPesquisa(texto) {
+  return String(texto || '')
+    .replace(/^(?:por favor\s*,?\s*)?(?:furana|nexus|atlas|orion|echo|cipher|helix|vortex|prometheus)\s*[:,]?\s*/i, '')
+    .replace(/^(?:pesquis[ae]|busqu[ae]|buscar|procur[ae]|encontr[ae]|me\s+diz(?:e)?|me\s+fale|qual\s+[eé]|o\s+que\s+[eé]|quem\s+[eé]|onde\s+fica)\s+(?:sobre|por|a|o|um|uma|uns|umas)?\s*/i, '')
+    .replace(/\b(?:perto de mim|aqui perto|pr[oó]ximo a mim|na minha cidade)\b/gi, '')
+    .replace(/[?!.]+$/g, '')
+    .trim();
+}
+
+async function buscarPesquisaComMidia(texto, loc) {
+  const qRaw = extrairQueryPesquisa(texto) || String(texto || '').trim();
+  const qEnc = encodeURIComponent(qRaw);
+  const imagens = [];
+  const links = [];
+  const notas = [];
+  const addLink = (titulo, url, fonte) => {
+    if (!url || !/^https?:\/\//i.test(url)) return;
+    if (links.some(x => x.url === url)) return;
+    let host = fonte || '';
+    try { host = host || new URL(url).hostname.replace(/^www\./, ''); } catch {}
+    links.push({ titulo: String(titulo || host).slice(0, 80), url, fonte: host });
+  };
+  const addImg = (url, alt, link) => {
+    if (!url || !/^https?:\/\//i.test(url)) return;
+    if (imagens.some(x => x.url === url)) return;
+    imagens.push({ url, alt: String(alt || qRaw).slice(0, 80), link: link || url });
+  };
+
+  const tarefas = [];
+
+  if (/\b(clima|tempo|temperatura|previs[aã]o|chuva|calor|frio)\b/i.test(texto) && loc) {
+    tarefas.push(obterClimaParaLocal(loc).then(w => {
+      notas.push(`Clima atual em ${w.city}${w.regionName ? ', ' + w.regionName : ''}: ${w.temp}°C (sensação ${w.sensacao}°C), ${w.cond}, mín ${w.min}°C / máx ${w.max}°C, umidade ${w.umidade}%, vento ${w.vento} km/h.`);
+      addLink(`Previsão Open-Meteo (${w.city})`, `https://www.openstreetmap.org/#map=11/${loc.lat}/${loc.lon}`, 'openstreetmap.org');
+    }).catch(() => {}));
+  }
+
+  if (loc && /\b(perto|pr[oó]xim|onde\s+fica|restaurante|farm[aá]cia|hospital|mercado|posto|padaria|caf[eé]|banco|loja|shopping|hotel|bar|pizzaria|academia|local|endere[çc]o)\b/i.test(texto)) {
+    const viewbox = `${(loc.lon - 0.18).toFixed(4)},${(loc.lat + 0.18).toFixed(4)},${(loc.lon + 0.18).toFixed(4)},${(loc.lat - 0.18).toFixed(4)}`;
+    const qLocal = encodeURIComponent(`${qRaw} ${loc.city}`);
+    tarefas.push(fetch(`https://nominatim.openstreetmap.org/search?q=${qLocal}&format=jsonv2&limit=5&viewbox=${viewbox}`, {
+      signal: AbortSignal.timeout(4500),
+      headers: { 'user-agent': 'FuranaDesktop/0.5 (pesquisa-local)' },
+    }).then(r => r.ok ? r.json() : []).then(arr => {
+      if (Array.isArray(arr) && arr.length) {
+        const nomes = arr.slice(0, 4).map(p => p.display_name).join(' | ');
+        notas.push(`Locais encontrados perto de ${loc.city}: ${nomes}`);
+        for (const p of arr.slice(0, 4)) {
+          const osmUrl = `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=16/${p.lat}/${p.lon}`;
+          addLink(p.name || p.display_name.split(',')[0], osmUrl, 'Mapa OSM');
+        }
+      }
+    }).catch(() => {}));
+  }
+
+  tarefas.push(fetch(`https://pt.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${qEnc}&gsrlimit=3&prop=extracts|pageimages|info&exintro=1&explaintext=1&exchars=320&piprop=thumbnail&pithumbsize=320&inprop=url&format=json&origin=*`, {
+    signal: AbortSignal.timeout(4500),
+    headers: { 'user-agent': 'FuranaDesktop/0.5' },
+  }).then(r => r.ok ? r.json() : null).then(j => {
+    const pages = Object.values(j?.query?.pages || {});
+    pages.sort((a, b) => (a.index || 99) - (b.index || 99));
+    for (const p of pages) {
+      if (p.extract) notas.push(`Wikipédia (${p.title}): ${p.extract}`);
+      if (p.thumbnail?.source) addImg(p.thumbnail.source, p.title, p.fullurl);
+      if (p.fullurl) addLink(p.title, p.fullurl, 'pt.wikipedia.org');
+    }
+  }).catch(() => {}));
+
+  tarefas.push(fetch(`https://api.duckduckgo.com/?q=${qEnc}&format=json&no_html=1&skip_disambig=1&kl=br-pt`, {
+    signal: AbortSignal.timeout(4000),
+  }).then(r => r.ok ? r.json() : null).then(d => {
+    if (!d) return;
+    if (d.AbstractText) notas.push(`Resumo web: ${d.AbstractText}`);
+    if (d.Image) addImg(d.Image.startsWith('http') ? d.Image : 'https://duckduckgo.com' + d.Image, d.Heading || qRaw, d.AbstractURL);
+    if (d.AbstractURL) addLink(d.Heading || qRaw, d.AbstractURL, d.AbstractSource);
+    for (const rt of (d.RelatedTopics || []).slice(0, 3)) {
+      if (rt?.FirstURL && rt?.Text) addLink(rt.Text.slice(0, 75), rt.FirstURL, 'duckduckgo.com');
+      if (rt?.Icon?.URL) addImg(rt.Icon.URL.startsWith('http') ? rt.Icon.URL : 'https://duckduckgo.com' + rt.Icon.URL, rt.Text, rt.FirstURL);
+    }
+  }).catch(() => {}));
+
+  tarefas.push(fetch(`https://html.duckduckgo.com/html/?q=${qEnc}&kl=br-pt`, {
+    signal: AbortSignal.timeout(4500),
+    headers: { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36' },
+  }).then(r => r.ok ? r.text() : '').then(html => {
+    if (!html) return;
+    const dec = s => String(s || '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+    const reRes = /<a[^>]+class="[^"]*result__a[^"]*"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+    let m;
+    while ((m = reRes.exec(html)) && links.length < 6) {
+      let href = m[1];
+      if (href.includes('uddg=')) {
+        try { href = decodeURIComponent(new URL('https://duckduckgo.com' + href).searchParams.get('uddg') || href); } catch {}
+      }
+      const title = dec(m[2]);
+      if (/^https?:\/\//i.test(href) && title) addLink(title, href);
+    }
+  }).catch(() => {}));
+
+  // 5) DuckDuckGo Imagens (thumbnails rápidos + URL original)
+  tarefas.push((async () => {
+    try {
+      const ua = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36';
+      const r1 = await fetch(`https://duckduckgo.com/?q=${qEnc}&iax=images&ia=images`, {
+        signal: AbortSignal.timeout(4000),
+        headers: { 'user-agent': ua },
+      });
+      if (!r1.ok) return;
+      const h1 = await r1.text();
+      const vqd = (h1.match(/vqd=["']?([0-9-]+)["']?/i) || h1.match(/vqd%3D([0-9-]+)/i) || [])[1];
+      if (!vqd) return;
+      const r2 = await fetch(`https://duckduckgo.com/i.js?l=br-pt&o=json&q=${qEnc}&vqd=${encodeURIComponent(vqd)}&f=,,,&p=1`, {
+        signal: AbortSignal.timeout(4000),
+        headers: { 'user-agent': ua, referer: 'https://duckduckgo.com/' },
+      });
+      if (!r2.ok) return;
+      const j = await r2.json().catch(() => null);
+      for (const it of (j?.results || []).slice(0, 6)) {
+        const imgUrl = it.thumbnail || it.image;
+        if (imgUrl) addImg(imgUrl, it.title || qRaw, it.url || it.image || imgUrl);
+        if (it.url && it.title && links.length < 5) addLink(it.title, it.url);
+      }
+    } catch {}
+  })());
+
+  await Promise.allSettled(tarefas);
+  addLink(`Buscar “${qRaw.slice(0, 35)}” no Google`, `https://www.google.com/search?q=${qEnc}`, 'google.com');
+  return {
+    imagens: imagens.slice(0, 4),
+    links: links.slice(0, 5),
+    resumoContexto: notas.slice(0, 4).join('\n'),
+  };
+}
+
+function extrairGraficosDoTexto(texto) {
+  const graficos = [];
+  const raw = String(texto || '');
+  const reBloco = /```(?:ui|json)?\s*([\s\S]*?)```/gi;
+  let m;
+  while ((m = reBloco.exec(raw)) && graficos.length < 3) {
+    try {
+      const parsed = JSON.parse(m[1].trim());
+      for (const item of [].concat(parsed)) {
+        if (item && (item.type === 'chart' || item.type === 'stats' || item.type === 'table')) {
+          graficos.push(item);
+        }
+      }
+    } catch {}
+  }
+  const matchTab = raw.match(/(\|[^\n]+\|\r?\n\|[-:\s|]+\|\r?\n(?:\|[^\n]+\|\r?\n?)+)/);
+  if (matchTab && !graficos.some(g => g.type === 'chart')) {
+    const linhas = matchTab[0].split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (linhas.length >= 3) {
+      const cab = linhas[0].slice(1, -1).split('|').map(s => s.trim());
+      const rows = linhas.slice(2).filter(l => /^\|.+/.test(l)).map(l => l.slice(1, -1).split('|').map(s => s.trim()));
+      const vals = rows.map(r => parseFloat(String(r[1] || '').replace(/[^0-9.,-]/g, '').replace(',', '.')));
+      if (rows.length && vals.every(v => Number.isFinite(v))) {
+        graficos.push({
+          type: 'chart',
+          kind: /pizza|torta|porcent/i.test(raw) ? 'pie' : /linha|evolu|tend/i.test(raw) ? 'line' : 'bar',
+          title: cab[1] || cab[0] || 'Gráfico',
+          labels: rows.map(r => r[0]),
+          series: [{ name: cab[1] || 'Valor', data: vals }],
+        });
+      }
+    }
+  }
+  return graficos.slice(0, 2);
+}
+
+function ehUrlImagem(u) {
+  return /^https?:\/\//i.test(u || '') && (/\.(?:png|jpe?g|webp|gif|avif)(?:\?|$)/i.test(u) || /encrypted-tbn\d*\.gstatic\.com|tse\d*\.mm\.bing\.net|ytimg\.com|wikimedia\.org.*\/thumb/i.test(u));
+}
+
+function extrairMidiaDoTexto(texto, base = {}) {
+  const imagens = [...(base.imagens || [])];
+  const links = [...(base.links || [])];
+  const graficos = extrairGraficosDoTexto(texto);
+  const reUi = /```(?:ui|json)?\s*([\s\S]*?)```/gi;
+  let mu;
+  while ((mu = reUi.exec(String(texto || '')))) {
+    try {
+      const parsed = JSON.parse(mu[1].trim());
+      for (const item of [].concat(parsed)) {
+        if (item?.type === 'image' && /^https?:\/\//i.test(item.url || '')) {
+          if (!imagens.some(x => x.url === item.url)) imagens.push({ url: item.url, alt: item.prompt || item.title || 'Imagem', link: item.url });
+        }
+        if (item?.type === 'cards' && Array.isArray(item.items)) {
+          for (const it of item.items) {
+            const uImg = [it.image, it.img, it.thumbnail, it.src, ehUrlImagem(it.url) ? it.url : ''].find(x => /^https?:\/\//i.test(x || ''));
+            if (uImg && !imagens.some(x => x.url === uImg)) imagens.push({ url: uImg, alt: it.title || 'Foto', link: it.link || (!ehUrlImagem(it.url) ? it.url : uImg) });
+          }
+        }
+      }
+    } catch {}
+  }
+  const mdImg = /!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/gi;
+  let m;
+  while ((m = mdImg.exec(String(texto || ''))) && imagens.length < 6) {
+    if (!imagens.some(x => x.url === m[2])) imagens.push({ url: m[2], alt: m[1] || 'Imagem', link: m[2] });
+  }
+  const mdLink = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi;
+  while ((m = mdLink.exec(String(texto || ''))) && links.length < 6) {
+    if (ehUrlImagem(m[2])) {
+      if (!imagens.some(x => x.url === m[2])) imagens.push({ url: m[2], alt: m[1] || 'Foto', link: m[2] });
+    } else if (!links.some(x => x.url === m[2])) {
+      links.push({ titulo: m[1], url: m[2], fonte: '' });
+    }
+  }
+  const bareUrl = /(?:^|[\s(])(https?:\/\/[^\s)<>]+)/gi;
+  while ((m = bareUrl.exec(String(texto || ''))) && links.length < 6) {
+    const u = m[1].replace(/[.,;!?]+$/, '');
+    if (ehUrlImagem(u)) {
+      if (!imagens.some(x => x.url === u)) imagens.push({ url: u, alt: 'Foto', link: u });
+    } else if (!links.some(x => x.url === u)) {
+      let host = ''; try { host = new URL(u).hostname.replace(/^www\./, ''); } catch {}
+      links.push({ titulo: host || u, url: u, fonte: host });
+    }
+  }
+  return { imagens: imagens.slice(0, 6), links: links.filter(l => !ehUrlImagem(l.url)).slice(0, 5), graficos };
+}
+
+async function chamarGeminiDireto({ promptText, sistema, image, imagensExtras = [], signal, modeloId = 'gemini-2.5-flash' }) {
+  const key = String(lerSettings().gemini || process.env.GEMINI_API_KEY || '').trim();
+  if (!key) throw new Error('GEMINI_API_KEY não configurada');
+  const mod = String(modeloId || 'gemini-2.5-flash').replace(/^(?:gemini-api|google)\//i, '') || 'gemini-2.5-flash';
+  const parts = [{ text: promptText }];
+  const addImgData = (dataUrl) => {
+    const mm = /^data:(image\/[a-z0-9.+-]+);base64,([\s\S]+)$/i.exec(String(dataUrl || ''));
+    if (mm) parts.push({ inlineData: { mimeType: mm[1], data: mm[2] } });
+  };
+  if (image) addImgData(image);
+  for (const ex of imagensExtras) if (ex?.dataUrl) addImgData(ex.dataUrl);
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mod)}:generateContent?key=${encodeURIComponent(key)}`;
+  const r = await xiFetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    signal,
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: sistema }] },
+      contents: [{ role: 'user', parts }],
+      generationConfig: { temperature: 0.7 },
+    }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j?.error?.message || `Gemini HTTP ${r.status}`);
+  const txt = (j?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n').trim();
+  return {
+    reply: txt || 'Pronto.',
+    uso: { tokens: j?.usageMetadata?.totalTokenCount || 0, custo: 0, modelo: `gemini-api/${mod}` },
+  };
+}
+
+function escolherModeloRapidoHibrido(ss, temImagem = false) {
+  const pref = String(ss?.modeloRapidoPesquisa || '').trim();
+  if (pref) return pref;
+  const exts = provedoresExternos.listar().filter(m => m.disponivel && !m.imagem && (!temImagem || m.visao));
+  if (exts.length) {
+    const flash = exts.find(m => /flash|fast|llama-3\.3/i.test(m.id));
+    return (flash || exts[0]).id;
+  }
+  if (ss?.gemini || process.env.GEMINI_API_KEY) return 'gemini-api/gemini-2.5-flash';
+  return '';
+}
 const lin = x => String(x ?? '').replace(/\s+/g, ' ').slice(0, 100);
 function contexto(texto, forcar = false) {  // só quando o pedido fala de agenda/tarefas/mapas/notas: o resumo vai junto, sem ferramentas
   if (!forcar && !PRECISA.test(texto)) return '';
@@ -1530,7 +1873,11 @@ async function chatV2(promptText, image, signal, precisaVisao = false, precisaPc
         .filter(x => (x.type || x.role) === 'assistant');
       const erroTurno = [...doTurno].reverse().find(a => a.error?.message)?.error?.message || '';
       const final = [...doTurno].reverse().find(a => (a.content || a.parts || []).some(p => p.type === 'text' && String(p.text || '').trim())) || doTurno.at(-1) || {};
-      const limparTags = t => String(t || '').replace(/<(?:antml:)?function_calls[\s\S]*?(?:<\/(?:antml:)?function_calls>|$)/gi, '').replace(/<\/?(?:antml:[a-z0-9_:-]+|function_calls|invoke|parameter)\b[^>]*>/gi, '').trim();
+      const limparTags = t => String(t || '')
+    .replace(/<(?:antml:)?function_calls[\s\S]*?(?:<\/(?:antml:)?function_calls>|$)/gi, '')
+    .replace(/<tool_call[\s\S]*?(?:<\/tool_call>|$)/gi, '')
+    .replace(/<\/?(?:antml:[a-z0-9_:-]+|function_calls|invoke|parameter|tool_call)\b[^>]*>/gi, '')
+    .trim();
       const reply = limparTags((final.content || final.parts || []).filter(p => p.type === 'text' && String(p.text || '').trim()).map(p => p.text).join('\n'));
       const tk = final.tokens || {};
       if (final.error?.message || (!reply && erroTurno)) throw new Error(final.error?.message || erroTurno);
@@ -1722,9 +2069,11 @@ async function contextoCasa(texto) {
   } catch { return ''; }
 }
 
-async function chat({ text, image, rede = 'normal', modelo = '', anexos = [], mencoes = [], skills: skillsPedidas = [] }, signal) {
+async function chat({ text, image, rede = 'normal', modelo = '', anexos = [], mencoes = [], skills: skillsPedidas = [], origem = '' }, signal) {
   const inicioChat = Date.now();
-  let modeloForcado = String(modelo || lerSettings().modeloAtivoChat || '').trim();
+  const ssAtual = lerSettings();
+  const modoIA = ssAtual.modoIA === 'mono' ? 'mono' : 'hibrido';
+  let modeloForcado = String(modelo || ssAtual.modeloAtivoChat || '').trim();
   const cfgExtAtual = provedoresExternos.config();
   const infoForcado = infoModeloExterno(modeloForcado);
   const pediuAgnes = /\b(usa|use|utiliz[ae]|utilizar|usar|muda|mude|troca|troque|ativa|ative|chama|chame|tenta|tente|roda|rode|com\s+a|pela|via)\b[\s\S]{0,40}\b(agnes(?:\s*ai)?)\b/i.test(text)
@@ -1803,14 +2152,27 @@ const pediuContinuacao = (pediuAgnes || pediuCf) && ultimoPedidoImagem && String
     return respostaDaCasa;
   }
 
-  const precisaOpenCode = !infoModeloExterno(modeloForcado) || PRECISA_PC.test(text);
-  if (precisaOpenCode && !(await up()) && !(await garantir())) {
-    throw new Error(ocFalha || 'Não consegui falar com o OpenCode. Ele está rodando?');
-  }
   const mencoesSet = new Set(Array.isArray(mencoes) ? mencoes.map(x => String(x || '').toLowerCase()) : []);
   // Detecta também menções @tag direto no texto
   for (const tag of ['tela', 'camera', 'tarefas', 'agenda', 'notas', 'investigacao', 'pentest', 'nucleo', 'email', 'spotify', 'localsend', 'mickey']) {
     if (new RegExp('(?:^|\\s)@' + tag + '\\b', 'i').test(text)) mencoesSet.add(tag);
+  }
+  const precisaPc = mencoesSet.has('tela') || PRECISA_PC.test(text);
+  const ehTarefaPcOuFerramenta = precisaPc || mencoesSet.has('pentest') || mencoesSet.has('localsend') || mencoesSet.has('mickey')
+    || PRECISA_PENTEST.test(text) || PRECISA_LOCALSEND.test(text) || PRECISA_MICKEY.test(text) || PRECISA_REPOS.test(text)
+    || /\b(terminal|bash|executar|comando|pasta|arquivo|c[oó]digo|script|instalar|criar\s+arquivo)\b/i.test(text);
+
+  const pcLoc = await obterLocalizacaoPC().catch(() => null);
+  const ctxLocalizacao = pcLoc ? `[Localização atual do PC: ${pcLoc.city}${pcLoc.regionName ? ', ' + pcLoc.regionName : ''}${pcLoc.country ? ' - ' + pcLoc.country : ''} (lat ${Number(pcLoc.lat).toFixed(4)}, lon ${Number(pcLoc.lon).toFixed(4)}). Use esta localização automaticamente para clima, temperatura, locais próximos ou pesquisas regionais sem precisar perguntar ao usuário.]\n` : '';
+  const fazerPesquisaMidia = !ehTarefaPcOuFerramenta && (PRECISA_PESQUISA.test(text) || PRECISA_LOCAL.test(text) || origem === 'island') && String(text || '').trim().length >= 4;
+  const pesquisaMidia = fazerPesquisaMidia ? await buscarPesquisaComMidia(text, pcLoc).catch(() => ({ imagens: [], links: [], resumoContexto: '' })) : { imagens: [], links: [], resumoContexto: '' };
+  const ctxPesquisa = pesquisaMidia.resumoContexto ? `[Resultados reais da pesquisa na web/locais já coletados — responda diretamente em português usando estes dados, sem dizer que está buscando ou abrindo fontes:\n${pesquisaMidia.resumoContexto}]\n` : '';
+
+  const precisaOpenCode = modoIA === 'mono'
+    ? !infoModeloExterno(modeloForcado) && !modeloForcado.startsWith('gemini-api/')
+    : (ehTarefaPcOuFerramenta || (!escolherModeloRapidoHibrido(ssAtual, Boolean(image)) && !infoModeloExterno(modeloForcado)));
+  if (precisaOpenCode && !(await up()) && !(await garantir())) {
+    if (modoIA === 'mono') throw new Error(ocFalha || 'Não consegui falar com o OpenCode. Ele está rodando?');
   }
   const listaAnexos = Array.isArray(anexos) ? anexos : [];
   const imagensExtras = [];
@@ -1850,7 +2212,6 @@ const pediuContinuacao = (pediuAgnes || pediuCf) && ultimoPedidoImagem && String
     ? await email.resumoParaAgente(5).catch(() => '') : '';
   const ctxSpotify = (mencoesSet.has('spotify') || PRECISA_SPOTIFY.test(text))
     ? await musica.resumoParaAgente().catch(() => '') : '';
-  const precisaPc = mencoesSet.has('tela') || PRECISA_PC.test(text);
   const ctxPc = precisaPc ? `[CONTROLE DO PC — OBRIGATÓRIO USAR FERRAMENTAS (bash/curl). NÃO apenas descreva; EXECUTE de verdade.
 
 Você TEM acesso ao bash. Para controlar o PC, você DEVE chamar a ferramenta bash com comandos curl. Sem isso, nada acontece.
@@ -1893,6 +2254,7 @@ REGRAS:
   })() : '';
   const ctxLocalSend = (mencoesSet.has('localsend') || PRECISA_LOCALSEND.test(text)) ? `[LocalSend (compartilhamento de arquivos/texto na rede local) disponível via /api/localsend (GET /estado, POST /enviar {arquivos, texto, para}). Use bash com curl. Confirme arquivos e dispositivo antes de enviar.]\n` : '';
   const ctxMickey = (mencoesSet.has('mickey') || PRECISA_MICKEY.test(text)) ? `[Mickey (KVM: compartilhamento de teclado/mouse entre PCs) disponível via /api/mickey (GET /estado, GET /peers, POST /ir {nome}, POST /voltar, POST /discover, POST /clipboard, POST /history). Use bash com curl. Peça confirmação antes de mover o controle.]\n` : '';
+  const ctxRepos = PRECISA_REPOS.test(text) ? await integracoesRepos.resumoParaAgente((lerSettings().reposUrls) || {}).catch(() => '') : '';
   const ctxInv = (mencoesSet.has('investigacao') || /investigac|quadro de investig/i.test(text)) ? (() => {
     try {
       const invFile = path.join(path.dirname(DATA_FILE), 'investigacao.json');
@@ -1912,18 +2274,57 @@ REGRAS:
   const ctxSkills = bibliotecaSkills.prompt(skillsPedidas); // skill escolhida na barra de comandos entra como procedimento
   const ctxApis = `[APIs externas integradas na Furana: Agnes AI=${cfgExtAtual.agnes ? 'CONFIGURADA' : 'sem chave salva'}, Cloudflare Workers AI=${(cfgExtAtual.cloudflareToken && cfgExtAtual.cloudflareAccountId) ? 'CONFIGURADO' : 'sem chave salva'}. Modelo selecionado para o chat: ${modeloForcado || modeloAtivo || 'automático'}.${ultimaApiImagem ? ` Última imagem gerada de verdade: "${ultimaApiImagem.prompt}" via ${ultimaApiImagem.provedorNome} (${ultimaApiImagem.modelo}) em ${ultimaApiImagem.url}.` : ''} REGRA ABSOLUTA: NUNCA simule ações, nunca invente painéis "Gerando imagem" sem imagem real e nunca diga que Agnes AI ou Cloudflare Workers AI estão fora do seu escopo.]\n`;
   const blocoAnexos = textosAnexos.length ? '\n\n' + textosAnexos.join('\n\n') : '';
-  const parts = [{ type: 'text', text: `[${agora}. Trate o usuário por "${TRATAMENTO}".]\n${ctxPers}${ctxSkills}${ctxApis}${promptVisao}${promptRede}${ctxPc}${ctxCasa}${ctxDados || obs.contexto(text) || ctxEmail || ctxSpotify || ctxNucleo || ctxPentest || ctxInv || ctxLocalSend || ctxMickey ? [ctxDados, obs.contexto(text), ctxEmail, ctxSpotify, ctxNucleo, ctxPentest, ctxInv, ctxLocalSend, ctxMickey].filter(Boolean).join('\n') + '\n' : ''}${text}${blocoAnexos}` }];
+  const parts = [{ type: 'text', text: `[${agora}. Trate o usuário por "${TRATAMENTO}". Modo: ${modoIA}.]\n${ctxPers}${ctxSkills}${ctxApis}${ctxLocalizacao}${ctxPesquisa}${promptVisao}${promptRede}${ctxPc}${ctxCasa}${ctxDados || obs.contexto(text) || ctxEmail || ctxSpotify || ctxNucleo || ctxPentest || ctxInv || ctxLocalSend || ctxMickey || ctxRepos ? [ctxDados, obs.contexto(text), ctxEmail, ctxSpotify, ctxNucleo, ctxPentest, ctxInv, ctxLocalSend, ctxMickey, ctxRepos].filter(Boolean).join('\n') + '\n' : ''}${text}${blocoAnexos}` }];
   if (image) parts.push({ type: 'file', mime: 'image/jpeg', filename: 'visao.jpg', url: image });
   for (const imgEx of imagensExtras) {
     parts.push({ type: 'file', mime: 'image/jpeg', filename: imgEx.nome || 'anexo.jpg', url: imgEx.dataUrl });
   }
+
+  // Modo Híbrido: tarefas sem necessidade de PC/ferramentas usam a IA rápida para pesquisas e perguntas gerais;
+  // Modo Mono: usa estritamente o modelo escolhido para tudo.
+  const finalizarComMidia = (respObj) => {
+    const midiaFinal = extrairMidiaDoTexto(respObj?.reply || '', pesquisaMidia);
+    if ((midiaFinal.imagens.length || midiaFinal.links.length || midiaFinal.graficos?.length) && respObj) respObj.midia = midiaFinal;
+    finalizarChat(text, respObj, inicioChat);
+    return respObj;
+  };
+  if (modoIA === 'hibrido' && !ehTarefaPcOuFerramenta && rede !== 'tor') {
+    const modeloRapido = escolherModeloRapidoHibrido(ssAtual, Boolean(image));
+    if (modeloRapido) {
+      try {
+        let rRapida = null;
+        if (modeloRapido.startsWith('gemini-api/')) {
+          rRapida = await chamarGeminiDireto({
+            modeloId: modeloRapido, promptText: parts[0].text, sistema: persona(), image, imagensExtras, signal,
+          });
+        } else if (infoModeloExterno(modeloRapido)) {
+          rRapida = await provedoresExternos.chat({
+            modelo: modeloRapido, promptText: parts[0].text, image, imagensExtras, signal, sistema: persona(), historico: historicoConversa,
+          });
+        }
+        if (rRapida) {
+          rRapida.rastro = { pensamento: [`Modo Híbrido: IA rápida (${modeloRapido})`], ferramentas: fazerPesquisaMidia ? [{ nome: 'pesquisa_web_local', entrada: text, saida: `${pesquisaMidia.links.length} links, ${pesquisaMidia.imagens.length} imagens` }] : [], fontes: pesquisaMidia.links.map(l => l.url) };
+          return finalizarComMidia(rRapida);
+        }
+      } catch (e) {
+        console.log('⚠ IA rápida falhou no modo híbrido (' + e.message + '); recorrendo ao OpenCode…');
+      }
+    }
+  } else if (modoIA === 'mono' && modeloForcado.startsWith('gemini-api/')) {
+    const rGem = await chamarGeminiDireto({
+      modeloId: modeloForcado, promptText: parts[0].text, sistema: persona(), image, imagensExtras, signal,
+    });
+    return finalizarComMidia(rGem);
+  }
+  if (ehTarefaPcOuFerramenta && !precisaOpenCode) { if (!(await up())) await garantir(); }
   // Tarefas de PC exigem o agente do OpenCode (que tem bash/curl/ferramentas). Força uso do agente nesses casos.
   if (precisaPc) { agenteOk = null; agenteEm = 0; }
   const rapido = (await hasAgent()) || precisaPc; // sem o agente cai no modo antigo: persona via system + menos ferramentas
   if (apiOpenCode === 2) {
-    const r = await chatV2(parts[0].text, image, signal, precisaPc, precisaPc, modeloForcado, imagensExtras);
-    finalizarChat(text, r, inicioChat);
-    return r;
+    const usarPcV2 = modoIA === 'mono' ? false : ehTarefaPcOuFerramenta;
+    const modeloV2 = modoIA === 'mono' ? (modeloForcado || MODELOS[0]) : modeloForcado;
+    const r = await chatV2(parts[0].text, image, signal, precisaPc, usarPcV2, modeloV2, imagensExtras);
+    return finalizarComMidia(r);
   }
   // Tarefas de PC precisam de modelo capaz de usar ferramentas (bash). O Gemini Flash Lite costuma estourar cota de input tokens;
   // prioriza modelos que suportam tool-use e não estão bloqueados.
@@ -1961,8 +2362,7 @@ REGRAS:
         });
         modeloAtivo = modelo;
         modelosBloq.delete(modelo);
-        finalizarChat(text, r, inicioChat);
-        return r;
+        return finalizarComMidia(r);
       } catch (e) {
         ultimoErro = e?.message || String(e);
         if (i < candidatosFinal.length - 1) {
@@ -2005,15 +2405,18 @@ REGRAS:
   const ehResposta = p => p.type === 'text' && !p.synthetic && String(p.text || '').trim();
   let ultimaFerramenta = -1;
   partes.forEach((p, i) => { if (p.type === 'tool') ultimaFerramenta = i; });
-  const limparTags = t => String(t || '').replace(/<(?:antml:)?function_calls[\s\S]*?(?:<\/(?:antml:)?function_calls>|$)/gi, '').replace(/<\/?(?:antml:[a-z0-9_:-]+|function_calls|invoke|parameter)\b[^>]*>/gi, '').trim();
+  const limparTags = t => String(t || '')
+    .replace(/<(?:antml:)?function_calls[\s\S]*?(?:<\/(?:antml:)?function_calls>|$)/gi, '')
+    .replace(/<tool_call[\s\S]*?(?:<\/tool_call>|$)/gi, '')
+    .replace(/<\/?(?:antml:[a-z0-9_:-]+|function_calls|invoke|parameter|tool_call)\b[^>]*>/gi, '')
+    .trim();
   let reply = limparTags(partes.slice(ultimaFerramenta + 1).filter(ehResposta).map(p => p.text).join('\n'));
   if (!reply && ultimaFerramenta < 0) reply = limparTags(partes.filter(ehResposta).map(p => p.text).join('\n'));
   const resposta = {
     reply: reply || (ultimaFerramenta >= 0 ? 'Pronto.' : ''),
     uso: { tokens: (tk.input || 0) + (tk.output || 0) + (tk.reasoning || 0), custo: j.info?.cost || 0, modelo: j.info?.modelID || modeloUsado },
   };
-  finalizarChat(text, resposta, inicioChat);
-  return resposta;
+  return finalizarComMidia(resposta);
 }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json',
@@ -2161,6 +2564,7 @@ const servidor = http.createServer(async (req, res) => {
       if (!ehLocal) return send(res, 403, { error: 'acesso negado' });
       if (req.headers['content-type'] !== 'application/json') return send(res, 415, { error: 'use JSON' });
       const b = JSON.parse(await body(req)); micMudo = !!b.mudo;
+      if (acoesDesktop.atualizarIsland) try { acoesDesktop.atualizarIsland({ micMudo }); } catch {}
       return send(res, 200, { ok: true, micMudo });
     }
     if (req.method === 'POST' && url === '/api/provedores/testar') {
@@ -2286,14 +2690,20 @@ const servidor = http.createServer(async (req, res) => {
           personalidade: ss.personalidade || 'furana',
           personalidades: PERSONALIDADES.map(p => ({ id: p.id, nome: p.nome, especialidade: p.especialidade, emoji: p.emoji, voz: p.voz, falaInicial: p.falaInicial })),
           modelos: MODELOS,
-          modelosDisponiveis: [...new Set([...MODELOS, ...MODELOS_VISAO, ...MODELOS_DESCOBERTOS, ...provedoresExternos.listar().map(m => m.id)])],
+          modelosDisponiveis: [...new Set([...MODELOS, ...MODELOS_VISAO, ...MODELOS_DESCOBERTOS, ...provedoresExternos.listar().map(m => m.id), ...((ss.gemini || process.env.GEMINI_API_KEY) ? ['gemini-api/gemini-2.5-flash'] : [])])],
           modelosPreferidos: ss.modelosPreferidos || (ss.modeloPreferido ? [ss.modeloPreferido] : []),
           modeloAtivoChat: ss.modeloAtivoChat || '',
+          modoIA: ss.modoIA === 'mono' ? 'mono' : 'hibrido',
+          modeloRapidoPesquisa: ss.modeloRapidoPesquisa || '',
           iniciarEmSegundoPlano: Boolean(ss.iniciarEmSegundoPlano),
           abrirJanelaAoIniciar: ss.abrirJanelaAoIniciar === undefined ? true : Boolean(ss.abrirJanelaAoIniciar),
+          exigirNomeNaOrdem: ss.exigirNomeNaOrdem === undefined ? true : Boolean(ss.exigirNomeNaOrdem),
+          micDeviceId: ss.micDeviceId || '',
+          micAtalho: ss.micAtalho !== undefined ? ss.micAtalho : 'CommandOrControl+Shift+M',
           voicestudio: Object.assign({ ...voicestudio.PADRAO, modo: 'rapido', passos: 16 }, ss.voicestudio || {}),
           porcupine: Object.assign({ ativo: false, accessKey: '', phrase: 'Furana', sensitivities: 0.5, modelo: '' }, ss.porcupine || {}),
           sherpaonnx: Object.assign({ ativo: false, modeloDir: '', keywords: 'furana', numThreads: 2, threshold: 0.25 }, ss.sherpaonnx || {}),
+          islandBar: Object.assign({ ativa: true, posicao: 'centro', estilo: 'vidro', sempreNoTopo: true }, ss.islandBar || {}),
           discord: { ativo: dc.ativo, token: dc.token, prefixo: dc.prefixo, canalId: dc.canalId, status: dcStatus },
         });
       }
@@ -2320,6 +2730,8 @@ const servidor = http.createServer(async (req, res) => {
           s.modeloAtivoChat = String(b.modeloAtivoChat || '').trim();
           modeloEscolhido = s.modeloAtivoChat || null;
         }
+        if (b.modoIA !== undefined) s.modoIA = b.modoIA === 'mono' ? 'mono' : 'hibrido';
+        if (b.modeloRapidoPesquisa !== undefined) s.modeloRapidoPesquisa = String(b.modeloRapidoPesquisa || '').trim();
         if (b.homeAssistant && typeof b.homeAssistant === 'object') {
           const atual = s.homeAssistant || {};
           s.homeAssistant = {
@@ -2380,6 +2792,19 @@ const servidor = http.createServer(async (req, res) => {
         }
         if (b.iniciarEmSegundoPlano !== undefined) s.iniciarEmSegundoPlano = Boolean(b.iniciarEmSegundoPlano);
         if (b.abrirJanelaAoIniciar !== undefined) s.abrirJanelaAoIniciar = Boolean(b.abrirJanelaAoIniciar);
+        if (b.exigirNomeNaOrdem !== undefined) s.exigirNomeNaOrdem = Boolean(b.exigirNomeNaOrdem);
+        if (b.micDeviceId !== undefined) s.micDeviceId = String(b.micDeviceId || '').trim();
+        if (b.micAtalho !== undefined) s.micAtalho = String(b.micAtalho || '').trim();
+        if (b.islandBar && typeof b.islandBar === 'object') {
+          const atual = Object.assign({ ativa: true, posicao: 'centro', estilo: 'vidro', sempreNoTopo: true }, s.islandBar || {});
+          const ib = b.islandBar;
+          if (ib.ativa !== undefined) atual.ativa = Boolean(ib.ativa);
+          if (ib.posicao && ['esquerda', 'centro', 'direita'].includes(ib.posicao)) atual.posicao = ib.posicao;
+          if (ib.estilo && ['vidro', 'solido'].includes(ib.estilo)) atual.estilo = ib.estilo;
+          if (ib.sempreNoTopo !== undefined) atual.sempreNoTopo = Boolean(ib.sempreNoTopo);
+          if (Array.isArray(ib.ciclo) && ib.ciclo.length) atual.ciclo = ib.ciclo.map(String);
+          s.islandBar = atual;
+        }
         if (b.discord && typeof b.discord === 'object') {
           const atual = (s.discord && typeof s.discord === 'object') ? s.discord : {};
           s.discord = {
@@ -2423,8 +2848,23 @@ const servidor = http.createServer(async (req, res) => {
           fs.writeFileSync(envFile, envTxt);
         } catch (e) { console.warn('settings: não consegui atualizar .env', e.message); }
         const ss = lerSettings();
-        return send(res, 200, { ok: true, elevenlabs: XI_KEYS.filter(Boolean), gemini: ss.gemini || process.env.GEMINI_API_KEY || '', openai: ss.openai || process.env.OPENAI_API_KEY || '', anthropic: ss.anthropic || process.env.ANTHROPIC_API_KEY || '', agnes: ss.agnes || process.env.AGNES_API_KEY || '', cloudflareToken: ss.cloudflareToken || process.env.CLOUDFLARE_API_TOKEN || '', cloudflareAccountId: ss.cloudflareAccountId || process.env.CLOUDFLARE_ACCOUNT_ID || '', provedoresExternos: provedoresExternos.listar(), cor: (ss.cor || ''), personalidade: ss.personalidade || 'furana', modelosPreferidos: ss.modelosPreferidos || [], modeloAtivoChat: ss.modeloAtivoChat || '', iniciarEmSegundoPlano: Boolean(ss.iniciarEmSegundoPlano),
-          abrirJanelaAoIniciar: ss.abrirJanelaAoIniciar === undefined ? true : Boolean(ss.abrirJanelaAoIniciar), homeAssistant: { url: (ss.homeAssistant && ss.homeAssistant.url) || '', token: (ss.homeAssistant && ss.homeAssistant.token) || '' }, voicestudio: Object.assign({ ...voicestudio.PADRAO, modo: 'rapido', passos: 16 }, ss.voicestudio || {}), porcupine: Object.assign({ ativo: false, accessKey: '', phrase: 'Furana', sensitivities: 0.5, modelo: '' }, ss.porcupine || {}), sherpaonnx: Object.assign({ ativo: false, modeloDir: '', keywords: 'furana', numThreads: 2, threshold: 0.25 }, ss.sherpaonnx || {}), discord: Object.assign(configDiscord(), { status: discordBot ? discordBot.status() : { ativo: false, conectado: false, tag: '', erro: 'Discord indisponível' } }) });
+        const islandBarAtual = Object.assign({ ativa: true, posicao: 'centro', estilo: 'vidro', sempreNoTopo: true }, ss.islandBar || {});
+        if (acoesDesktop.atualizarIsland && (b.tema !== undefined || b.cor !== undefined || b.personalidade !== undefined || b.islandBar !== undefined)) {
+          try {
+            const pInfo = personalidadeInfo(ss.personalidade || 'furana');
+            acoesDesktop.atualizarIsland({
+              tema: ss.tema || 'escuro',
+              cor: ss.cor || '#b9a2ff',
+              nome: pInfo?.nome || 'Furana',
+              islandBar: islandBarAtual,
+            });
+          } catch {}
+        }
+        if (b.micAtalho !== undefined && acoesDesktop.atualizarAtalhoMic) {
+          try { acoesDesktop.atualizarAtalhoMic(ss.micAtalho || ''); } catch {}
+        }
+        return send(res, 200, { ok: true, elevenlabs: XI_KEYS.filter(Boolean), gemini: ss.gemini || process.env.GEMINI_API_KEY || '', openai: ss.openai || process.env.OPENAI_API_KEY || '', anthropic: ss.anthropic || process.env.ANTHROPIC_API_KEY || '', agnes: ss.agnes || process.env.AGNES_API_KEY || '', cloudflareToken: ss.cloudflareToken || process.env.CLOUDFLARE_API_TOKEN || '', cloudflareAccountId: ss.cloudflareAccountId || process.env.CLOUDFLARE_ACCOUNT_ID || '', provedoresExternos: provedoresExternos.listar(), tema: ss.tema || '', cor: (ss.cor || ''), personalidade: ss.personalidade || 'furana', modelosPreferidos: ss.modelosPreferidos || [], modeloAtivoChat: ss.modeloAtivoChat || '', modoIA: ss.modoIA === 'mono' ? 'mono' : 'hibrido', modeloRapidoPesquisa: ss.modeloRapidoPesquisa || '', iniciarEmSegundoPlano: Boolean(ss.iniciarEmSegundoPlano),
+          abrirJanelaAoIniciar: ss.abrirJanelaAoIniciar === undefined ? true : Boolean(ss.abrirJanelaAoIniciar), exigirNomeNaOrdem: ss.exigirNomeNaOrdem === undefined ? true : Boolean(ss.exigirNomeNaOrdem), micDeviceId: ss.micDeviceId || '', micAtalho: ss.micAtalho !== undefined ? ss.micAtalho : 'CommandOrControl+Shift+M', islandBar: islandBarAtual, homeAssistant: { url: (ss.homeAssistant && ss.homeAssistant.url) || '', token: (ss.homeAssistant && ss.homeAssistant.token) || '' }, voicestudio: Object.assign({ ...voicestudio.PADRAO, modo: 'rapido', passos: 16 }, ss.voicestudio || {}), porcupine: Object.assign({ ativo: false, accessKey: '', phrase: 'Furana', sensitivities: 0.5, modelo: '' }, ss.porcupine || {}), sherpaonnx: Object.assign({ ativo: false, modeloDir: '', keywords: 'furana', numThreads: 2, threshold: 0.25 }, ss.sherpaonnx || {}), discord: Object.assign(configDiscord(), { status: discordBot ? discordBot.status() : { ativo: false, conectado: false, tag: '', erro: 'Discord indisponível' } }) });
       }
       return send(res, 405, { error: 'método não permitido' });
     }
@@ -2432,7 +2872,29 @@ const servidor = http.createServer(async (req, res) => {
       if (req.headers['content-type'] !== 'application/json') return send(res, 415, { error: 'use JSON' });
       const ac = new AbortController(); // o navegador cancelou (microfone durante "pensando"): aborta a tarefa no OpenCode
       res.on('close', () => { if (!res.writableFinished) { ac.abort(); abortar(); } });
-      return send(res, 200, await chat(JSON.parse(await body(req)), ac.signal));
+      const reqBody = JSON.parse(await body(req));
+      if (acoesDesktop.atualizarIsland) try { acoesDesktop.atualizarIsland({ pensando: true }); } catch {}
+      const resp = await chat(reqBody, ac.signal);
+      if (acoesDesktop.atualizarIsland) {
+        try {
+          const pInfo = personalidadeInfo(personalidadeAtual());
+          const locAtual = global._pcLocationCache?.dados || null;
+          acoesDesktop.atualizarIsland({
+            pensando: false,
+            furanaReply: {
+              nome: pInfo?.nome || 'Furana',
+              pergunta: String(reqBody.text || '').slice(0, 140),
+              texto: String(resp?.reply || resp?.error || '').trim(),
+              imagens: Array.isArray(resp?.midia?.imagens) ? resp.midia.imagens : [],
+              links: Array.isArray(resp?.midia?.links) ? resp.midia.links : [],
+              graficos: Array.isArray(resp?.midia?.graficos) ? resp.midia.graficos : [],
+              modelo: resp?.uso?.modelo || '',
+              localizacao: locAtual?.city || '',
+            },
+          });
+        } catch {}
+      }
+      return send(res, 200, resp);
     }
     // ---- Núcleo: agentes, memória, projetos, autonomia, padrões e previsões ----
     if (url === '/api/core' || url.startsWith('/api/core/')) {
@@ -2693,8 +3155,10 @@ const servidor = http.createServer(async (req, res) => {
       fd.append('model_id', XI_STT); fd.append('language_code', 'por'); fd.append('tag_audio_events', 'false');
       fd.append('file', new Blob([buf], { type: 'audio/wav' }), 'fala.wav');
       const { r, erro } = await xiTentar('stt', key => xiFetch(XI_URL + '/v1/speech-to-text', { method: 'POST', headers: { 'xi-api-key': key }, body: fd, signal: AbortSignal.timeout(30000) }));
-      if (erro) return send(res, 502, { error: erro });
-      return send(res, 200, { text: String((await r.json()).text || '').trim() });
+      if (erro) { console.log('[STT] erro:', erro); return send(res, 502, { error: erro }); }
+      const textoStt = String((await r.json()).text || '').trim();
+      console.log('[STT]', buf.length, 'bytes ->', JSON.stringify(textoStt));
+      return send(res, 200, { text: textoStt });
     }
     // ---- VoiceStudio (TTS local, fallback do ElevenLabs) ----
     if (url === '/api/voicestudio/estado') {
@@ -2850,9 +3314,14 @@ const servidor = http.createServer(async (req, res) => {
         { id: 'john', nome: 'John the Ripper', bin: 'john', altBins: ['unshadow'], categoria: 'Cracking', desc: 'Cracking de hashes de senha.', install: 'sudo apt install -y john', url: 'https://www.openwall.com/john/' },
         { id: 'sherlock', nome: 'Sherlock', bin: 'sherlock', altBins: [], categoria: 'OSINT', desc: 'Busca de nomes de usuário em redes sociais.', install: 'pip3 install --user sherlock-project', url: 'https://github.com/sherlock-project/sherlock' },
         { id: 'redtiger', nome: 'Red Tiger', bin: 'redtiger', altBins: ['red-tiger', 'RedTiger'], categoria: 'OSINT/Recon', desc: 'Multi-tool de pentest/OSINT (RedTiger-Tools). ⚠️ Atenção: versões públicas contêm módulos de infostealer (roubo de tokens/cookies) — use apenas em ambiente isolado e com autorização.', install: 'git clone https://github.com/loxy0devlp/RedTiger-Tools.git ~/.local/share/pentest/redtiger && cd ~/.local/share/pentest/redtiger && python3 Setup.py  (requer sudo para apt)', url: 'https://github.com/loxy0devlp/RedTiger-Tools' },
+        { id: 'ipinfo', nome: 'IPinfo CLI', bin: 'ipinfo', altBins: ['ipinfo.exe'], categoria: 'OSINT / Rede', desc: 'Geolocalização, ASN, ISP e metadados de IP (ipinfo/cli).', install: 'Já embutido em tools/bin/', url: 'https://github.com/ipinfo/cli' },
+        { id: 'voidaccess', nome: 'VoidAccess', bin: 'voidaccess', altBins: ['voidaccess.exe'], categoria: 'OSINT / Dark Web', desc: 'Plataforma OSINT de threat intelligence e dark web (KatrielMoses/voidaccess).', install: process.platform === 'win32' ? 'pip install voidaccess' : 'pip3 install --user voidaccess', url: 'https://github.com/KatrielMoses/voidaccess' },
+        { id: 'aimap', nome: 'BishopFox AIMap', bin: 'aimap', altBins: ['aimap.exe'], categoria: 'Segurança / IA', desc: 'Descoberta de serviços de IA expostos (BishopFox/aimap).', install: 'Clonar e rodar docker compose up -d (ou na aba Integrações)', url: 'https://github.com/BishopFox/aimap' },
+        { id: 'strix', nome: 'Strix', bin: 'strix', altBins: ['strix.exe'], categoria: 'Pentest IA', desc: 'Agentes autônomos de pentest com IA (usestrix/strix).', install: process.platform === 'win32' ? 'pip install strix-agent' : 'curl -sSL https://strix.ai/install | bash', url: 'https://github.com/usestrix/strix' },
       ];
-      const which = (b) => { try { require('child_process').execFileSync('which', [b], { stdio: 'ignore', timeout: 1000 }); return true; } catch { return false; } };
-      const ver = (b) => { try { const out = require('child_process').execFileSync(b, ['--version'], { timeout: 3000, encoding: 'utf8' }); return String(out || '').trim().split('\n')[0].slice(0, 120); } catch { return ''; } };
+      const acharBin = (b) => integracoesRepos.acharBinRepo([b]);
+      const which = (b) => Boolean(acharBin(b));
+      const ver = (b) => { try { const binReal = acharBin(b) || b; const out = require('child_process').execFileSync(binReal, ['--version'], { timeout: 3000, encoding: 'utf8', windowsHide: true }); return String(out || '').trim().split('\n')[0].slice(0, 120); } catch { return ''; } };
 
       if (req.method === 'GET' && (seg[0] === 'status' || !seg[0])) {
         const status = TOOLS.map(t => {
@@ -2867,7 +3336,8 @@ const servidor = http.createServer(async (req, res) => {
         const b = JSON.parse(await body(req));
         const tool = TOOLS.find(t => t.id === b.tool || t.bin === b.tool);
         if (!tool) return send(res, 400, { error: 'ferramenta desconhecida' });
-        const bin = [tool.bin, ...tool.altBins].find(which);
+        const binNome = [tool.bin, ...tool.altBins].find(which);
+        const bin = binNome ? (acharBin(binNome) || binNome) : '';
         if (!bin) return send(res, 400, { error: tool.nome + ' não está instalado. Instale com: ' + tool.install });
         const args = Array.isArray(b.args) ? b.args.map(String) : String(b.args || '').split(/\s+/).filter(Boolean);
         // bloqueia argumentos perigosos (injeção de shell)
@@ -2893,6 +3363,47 @@ const servidor = http.createServer(async (req, res) => {
 
       return send(res, 404, { error: 'recurso pentest não encontrado' });
     }
+    // ---- Repositórios integrados (Netryx-Astra, aimap, voidaccess, ipinfo, open-notebook, ai-job-search, strix, ComfyUI) ----
+    if (url === '/api/repos/status') {
+      const urls = (lerSettings().reposUrls) || {};
+      return send(res, 200, await integracoesRepos.statusTodos(urls));
+    }
+    if (req.method === 'GET' && url.startsWith('/api/repos/ipinfo')) {
+      const q = new URL('http://x' + (req.url || '')).searchParams.get('q') || '';
+      try { return send(res, 200, await integracoesRepos.consultarIpinfo(q)); }
+      catch (e) { return send(res, 500, { ok: false, erro: e.message }); }
+    }
+    if (req.method === 'POST' && url === '/api/repos/clonar') {
+      const b = JSON.parse(await body(req));
+      try { return send(res, 200, await integracoesRepos.clonar(b.id)); }
+      catch (e) { return send(res, 400, { ok: false, erro: e.message }); }
+    }
+    if (req.method === 'POST' && url === '/api/repos/instalar') {
+      const b = JSON.parse(await body(req));
+      try { return send(res, 200, await integracoesRepos.instalar(b.id)); }
+      catch (e) { return send(res, 400, { ok: false, erro: e.message }); }
+    }
+    if (req.method === 'POST' && url === '/api/repos/executar') {
+      const b = JSON.parse(await body(req));
+      try { return send(res, 200, await integracoesRepos.executar(b.id, b.args, { usarTor: Boolean(b.usarTor), timeout: b.timeout })); }
+      catch (e) { return send(res, 400, { ok: false, erro: e.message }); }
+    }
+    if (req.method === 'POST' && url === '/api/repos/servico') {
+      const b = JSON.parse(await body(req));
+      try {
+        if (b.acao === 'stop') return send(res, 200, await integracoesRepos.pararServico(b.id));
+        if (b.acao === 'comfyui-prompt') return send(res, 200, await integracoesRepos.comfyuiPrompt(b.prompt, b.url));
+        return send(res, 200, await integracoesRepos.iniciarServico(b.id, b.url));
+      } catch (e) { return send(res, 400, { ok: false, erro: e.message }); }
+    }
+    if (req.method === 'PUT' && url === '/api/repos/urls') {
+      const b = JSON.parse(await body(req));
+      const s = lerSettings();
+      s.reposUrls = Object.assign({}, s.reposUrls || {}, b || {});
+      gravarSettings(s);
+      return send(res, 200, { ok: true, reposUrls: s.reposUrls });
+    }
+
     if (url === '/api/dados') {
       if (req.method === 'PUT') {
         if (req.headers['content-type'] !== 'application/json') return send(res, 415, { error: 'use JSON' });
@@ -3044,6 +3555,105 @@ const servidor = http.createServer(async (req, res) => {
       } catch (e) { return send(res, 500, { error: e.message }); }
     }
     if (url === '/api/obsidian/notas') { const e = obs.estado(); return send(res, 200, { conectado: e.conectado, notas: obs.lerNotasDoCofre() }); }
+    // ---- Barra Superior (Island Bar) ----
+    if (url === '/api/island/system' && req.method === 'GET') {
+      const total = os.totalmem();
+      const livre = os.freemem();
+      const usada = Math.max(0, total - livre);
+      const ramTotalGb = Number((total / (1024 ** 3)).toFixed(1));
+      const ramUsadaGb = Number((usada / (1024 ** 3)).toFixed(1));
+      const ramPct = total ? Math.round((usada / total) * 100) : 0;
+      const ocMs = await ping().catch(() => -1);
+      const torSt = tor ? await tor.obterStatus().catch(() => ({ conectado: false })) : { conectado: false };
+      return send(res, 200, {
+        ok: true,
+        ramTotalGb,
+        ramUsadaGb,
+        ramPct,
+        opencode: ocMs >= 0,
+        tor: Boolean(torSt.conectado),
+        obsidian: Boolean(obs.estado().conectado),
+        micMudo: Boolean(micMudo),
+      });
+    }
+    if (url === '/api/island/mic') {
+      if (req.method === 'GET') return send(res, 200, { ok: true, mudo: Boolean(micMudo) });
+      if (req.method === 'POST') {
+        let b = {}; try { b = JSON.parse(await body(req)); } catch {}
+        micMudo = b.mudo !== undefined ? Boolean(b.mudo) : !micMudo;
+        sdEnviarUI('toggle-mic', { mudo: micMudo });
+        if (acoesDesktop.atualizarIsland) try { acoesDesktop.atualizarIsland({ micMudo }); } catch {}
+        return send(res, 200, { ok: true, mudo: micMudo });
+      }
+      return send(res, 405, { error: 'método não permitido' });
+    }
+    if (url === '/api/localizacao' && req.method === 'GET') {
+      const q = new URL('http://x' + (req.url || '')).searchParams;
+      return send(res, 200, await obterLocalizacaoPC(q.get('refresh') === '1'));
+    }
+    if (url === '/api/island/weather' && req.method === 'GET') {
+      const q = new URL('http://x' + (req.url || '')).searchParams;
+      const force = q.get('refresh') === '1';
+      if (!force && global._islandWeatherCache && Date.now() - global._islandWeatherCache.em < 15 * 60e3) {
+        return send(res, 200, global._islandWeatherCache.dados);
+      }
+      try {
+        const loc = await obterLocalizacaoPC(force);
+        const dados = await obterClimaParaLocal(loc);
+        global._islandWeatherCache = { em: Date.now(), dados };
+        return send(res, 200, dados);
+      } catch (e) {
+        return send(res, 200, { ok: false, temp: '--', cond: 'Sem conexão', city: 'Clima offline', min: '--', max: '--', hours: [], error: e.message });
+      }
+    }
+    if (url === '/api/island/news' && req.method === 'GET') {
+      if (global._islandNewsCache && Date.now() - global._islandNewsCache.em < 10 * 60e3) {
+        return send(res, 200, global._islandNewsCache.dados);
+      }
+      try {
+        const r = await fetch('https://g1.globo.com/rss/g1/', { signal: AbortSignal.timeout(6000), headers: { 'user-agent': 'Furana/1.0' } });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const xml = await r.text();
+        const dec = s => String(s || '')
+          .replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, '$1')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+          .replace(/\s+/g, ' ').trim();
+        const items = [];
+        const reItem = /<item>([\s\S]*?)<\/item>/gi;
+        let m;
+        while ((m = reItem.exec(xml)) && items.length < 8) {
+          const blk = m[1];
+          const t = dec((blk.match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || '');
+          const s = dec((blk.match(/<description>([\s\S]*?)<\/description>/i) || [])[1] || '');
+          const link = dec((blk.match(/<link>([\s\S]*?)<\/link>/i) || [])[1] || '');
+          const img = ((blk.match(/<media:content[^>]+url=["']([^"']+)["']/i) || blk.match(/<img[^>]+src=["']([^"']+)["']/i) || [])[1] || '').trim();
+          if (t) items.push({ src: 'G1', t: t.slice(0, 120), s: (s || 'Clique em Abrir para ler a matéria').slice(0, 140), url: link, img });
+        }
+        const dados = { ok: true, items: items.length ? items : [{ src: 'Notícias', t: 'Sem manchetes no momento', s: 'Tente novamente em alguns instantes', url: '' }] };
+        global._islandNewsCache = { em: Date.now(), dados };
+        return send(res, 200, dados);
+      } catch (e) {
+        return send(res, 200, { ok: false, items: [{ src: 'Notícias', t: 'Feed indisponível no momento', s: e.message || 'Sem conexão', url: '' }] });
+      }
+    }
+    if (url === '/api/island/open-app' && req.method === 'POST') {
+      if (acoesDesktop.abrirJanela) acoesDesktop.abrirJanela();
+      return send(res, 200, { ok: true });
+    }
+    if (url === '/api/island/quit' && req.method === 'POST') {
+      if (acoesDesktop.sairApp) acoesDesktop.sairApp();
+      return send(res, 200, { ok: true });
+    }
+    if (url === '/api/island/open-url' && req.method === 'POST') {
+      try {
+        const b = JSON.parse(await body(req));
+        const alvo = String(b?.url || '').trim();
+        if (!/^https?:\/\//i.test(alvo)) return send(res, 400, { error: 'URL inválida' });
+        if (acoesDesktop.abrirExterno) acoesDesktop.abrirExterno(alvo);
+        return send(res, 200, { ok: true });
+      } catch (e) { return send(res, 400, { error: e.message }); }
+    }
     if (url === '/api/globe/open' && req.method === 'POST') { if (acoesDesktop.abrirGlobo) acoesDesktop.abrirGlobo(); return send(res, 200, { ok: true, url: `http://127.0.0.1:${GLOBE_PORT}` }); }
     if (url === '/api/discord/status') { return send(res, 200, discordBot ? discordBot.status() : { ativo: false, conectado: false, tag: '', erro: 'Discord indisponível' }); }
     if (req.method === 'POST' && url === '/api/discord/reiniciar') {
@@ -3083,7 +3693,8 @@ const servidor = http.createServer(async (req, res) => {
       if (ms < 0 && !iniciando && Date.now() - ultimaTentativa > 20e3) garantir(); // fora do ar: tenta subir de novo sozinho (sem travar o status)
       const bp = c.permission?.bash, base = typeof bp === 'string' ? bp : bp?.['*'];
       const pStatus = personalidadeInfo(personalidadeAtual());
-      return send(res, 200, { opencode: ms >= 0, ms, iniciando: !!iniciando, erro: ms >= 0 ? '' : ocFalha, tratamento: TRATAMENTO, personalidade: pStatus.id, nomeAssistente: pStatus.nome, especialidadeAssistente: pStatus.especialidade, falaInicialAssistente: pStatus.falaInicial, voz: XI_KEY ? 'elevenlabs' : 'navegador', obsidian: obs.estado(), vozChaves: { total: XI_KEYS.length, usando: xiAtual + 1, bloqueadas: XI_KEYS.map((_, i) => i + 1).filter(n => (xiBloq.get('all:' + (n - 1)) || 0) > Date.now()) }, modelo: (modeloAtivo || MODELOS[0]).split('/').slice(1).join('/'), agente: ms >= 0 && await hasAgent(),
+      const ssStatus = lerSettings();
+      return send(res, 200, { opencode: ms >= 0, ms, iniciando: !!iniciando, erro: ms >= 0 ? '' : ocFalha, tratamento: TRATAMENTO, personalidade: pStatus.id, nomeAssistente: pStatus.nome, especialidadeAssistente: pStatus.especialidade, falaInicialAssistente: pStatus.falaInicial, exigirNomeNaOrdem: ssStatus.exigirNomeNaOrdem === undefined ? true : Boolean(ssStatus.exigirNomeNaOrdem), micDeviceId: ssStatus.micDeviceId || '', micAtalho: ssStatus.micAtalho !== undefined ? ssStatus.micAtalho : 'CommandOrControl+Shift+M', voz: XI_KEY ? 'elevenlabs' : 'navegador', obsidian: obs.estado(), vozChaves: { total: XI_KEYS.length, usando: xiAtual + 1, bloqueadas: XI_KEYS.map((_, i) => i + 1).filter(n => (xiBloq.get('all:' + (n - 1)) || 0) > Date.now()) }, modelo: (modeloAtivo || MODELOS[0]).split('/').slice(1).join('/'), agente: ms >= 0 && await hasAgent(),
         acesso: { allow: 'ALTO', ask: 'MÉDIO', deny: 'BAIXO' }[base || 'allow'],
         bloqueados: Object.values(c.permission?.bash || {}).filter(v => v === 'deny').length,
         integracoes: mcp.filter(m => m.enabled !== false).length, integracoesTotal: mcp.length });

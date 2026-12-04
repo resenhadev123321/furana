@@ -15,7 +15,21 @@ const T = window.Trabalho;
   }
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  let settings = { elevenlabs: [], gemini: '', openai: '', anthropic: '', agnes: '', cloudflareToken: '', cloudflareAccountId: '', tema: '', cor: '#b9a2ff', homeAssistant: { url: '', token: '' }, voicestudio: { ativo: false, url: 'http://127.0.0.1:3900', chave: 'local', voz: 'default', modelo: 'tts-1', formato: 'mp3', modo: 'rapido', passos: 16, velocidade: 1.05 }, porcupine: { ativo: false, accessKey: '', phrase: 'Furana', sensitivities: 0.5, modelo: '' }, sherpaonnx: { ativo: false, modeloDir: '', keywords: 'furana', numThreads: 2, threshold: 0.25 }, discord: { ativo: false, token: '', prefixo: '!furana ', canalId: '', status: { conectado: false, tag: '', erro: '' } } };
+  let settings = { elevenlabs: [], gemini: '', openai: '', anthropic: '', agnes: '', cloudflareToken: '', cloudflareAccountId: '', tema: '', cor: '#b9a2ff', exigirNomeNaOrdem: true, micDeviceId: '', micAtalho: 'CommandOrControl+Shift+M', modoIA: 'hibrido', modeloRapidoPesquisa: '', islandBar: { ativa: true, posicao: 'centro', estilo: 'vidro', sempreNoTopo: true }, homeAssistant: { url: '', token: '' }, voicestudio: { ativo: false, url: 'http://127.0.0.1:3900', chave: 'local', voz: 'default', modelo: 'tts-1', formato: 'mp3', modo: 'rapido', passos: 16, velocidade: 1.05 }, porcupine: { ativo: false, accessKey: '', phrase: 'Furana', sensitivities: 0.5, modelo: '' }, sherpaonnx: { ativo: false, modeloDir: '', keywords: 'furana', numThreads: 2, threshold: 0.25 }, discord: { ativo: false, token: '', prefixo: '!furana ', canalId: '', status: { conectado: false, tag: '', erro: '' } } };
+  function aplicarCor(cor) {
+    if (!cor) return;
+    try { localStorage.setItem('furana-cor', cor); } catch {}
+    document.body.style.setProperty('--lv', cor, 'important');
+    document.body.style.setProperty('--lv-soft', cor + '66', 'important');
+    ['#enviar', '#pilula', '.btn.pri', '#acordar button'].forEach(sel => {
+      document.querySelectorAll(sel).forEach(el => { el.style.backgroundColor = cor; });
+    });
+    const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(String(cor).trim());
+    if (m && typeof window.atualizarCorOrb === 'function') {
+      window.atualizarCorOrb([parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)]);
+    }
+  }
+  window.aplicarCor = aplicarCor;
   let dirty = false, ultimaMudancaModeloEm = 0, timerAutoSave = null, filtroModelo = '';
   let secaoSel = 'aparencia';
   try { secaoSel = localStorage.getItem('furana-cfg-secao') || 'aparencia'; } catch {}
@@ -252,6 +266,7 @@ const T = window.Trabalho;
     const stDiscord = Object.assign({ conectado: false, tag: '', erro: '' }, (settings.discord && settings.discord.status) || {});
     const cfgWw = Object.assign({ ativo: false, modelos: ['hey_jarvis'], limiar: 0.5, python: '', framework: 'onnx', dispositivo: '' }, settings.wakeword || {});
     const cfgVs = Object.assign({ ativo: false, url: 'http://127.0.0.1:3900', chave: 'local', voz: 'default', modelo: 'tts-1', formato: 'mp3', modo: 'rapido', passos: 16, velocidade: 1.05 }, settings.voicestudio || {});
+    const cfgIsl = Object.assign({ ativa: true, posicao: 'centro', estilo: 'vidro', sempreNoTopo: true }, settings.islandBar || {});
     const ha = { entidades: [], erro: '' };
     const ww = { rodando: false, deteccoes: [], ambiente: null, erro: '' };
 
@@ -285,6 +300,34 @@ const T = window.Trabalho;
           </div>
         `)}
 
+        ${card('Barra Superior (Island Bar)', ic('sparkles', 18), `
+          <p class="cfg-help">Barra dinâmica flutuante no topo da tela que aparece automaticamente quando a janela principal estiver minimizada, em segundo plano ou fechada. Sincroniza com o tema, cor de destaque e personalidade do app.</p>
+          <label class="cfg-label" style="display:flex;align-items:center;gap:10px;cursor:pointer">
+            <input type="checkbox" id="cfg-isl-ativa" ${cfgIsl.ativa !== false ? 'checked' : ''}>
+            <span>Mostrar barra superior flutuante na tela</span>
+          </label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px">
+            <label class="cfg-label">Posição no topo
+              <select class="cfg-input" id="cfg-isl-pos">
+                <option value="esquerda" ${cfgIsl.posicao === 'esquerda' ? 'selected' : ''}>Esquerda</option>
+                <option value="centro" ${cfgIsl.posicao === 'centro' || !cfgIsl.posicao ? 'selected' : ''}>Centro (padrão)</option>
+                <option value="direita" ${cfgIsl.posicao === 'direita' ? 'selected' : ''}>Direita</option>
+              </select>
+            </label>
+            <label class="cfg-label">Estilo visual
+              <select class="cfg-input" id="cfg-isl-estilo">
+                <option value="vidro" ${cfgIsl.estilo !== 'solido' ? 'selected' : ''}>Vidro translúcido</option>
+                <option value="solido" ${cfgIsl.estilo === 'solido' ? 'selected' : ''}>Sólido</option>
+              </select>
+            </label>
+          </div>
+          <label class="cfg-label" style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-top:8px">
+            <input type="checkbox" id="cfg-isl-topo" ${cfgIsl.sempreNoTopo !== false ? 'checked' : ''}>
+            <span>Manter sempre por cima de outras janelas</span>
+          </label>
+          <div class="cfg-help" id="cfg-isl-status" style="margin-top:6px">Dica: role o mouse ou use as setas ←/→ sobre a barra para alternar os cartões, e clique na engrenagem para personalizar direto nela.</div>
+        `)}
+
         </div>
 
         <div class="cfg-secao ${secaoSel === 'assistente' ? 'ativa' : ''}" data-secao="assistente">
@@ -304,6 +347,43 @@ const T = window.Trabalho;
         </div>
 
         <div class="cfg-secao ${secaoSel === 'voz' ? 'ativa' : ''}" data-secao="voz">
+        ${card('Microfone e atalho de teclado', ic('mic', 18), `
+          <label class="cfg-label">Microfone utilizado pela ${esc(window.nomeAssistente || 'Furana')}
+            <div style="display:flex;gap:8px;align-items:center">
+              <select class="cfg-input" id="cfg-mic-device" style="flex:1">
+                <option value="">Padrão do sistema</option>
+              </select>
+              <button type="button" class="btn" id="cfg-mic-refresh" title="Atualizar lista de microfones">${ic('refresh-cw')} Atualizar</button>
+              <button type="button" class="btn" id="cfg-mic-testar" title="Testar captação do microfone">${ic('mic')} Testar</button>
+            </div>
+          </label>
+          <div style="height:6px;background:var(--ln);border-radius:4px;overflow:hidden;margin-top:6px"><div id="cfg-mic-meter" style="height:100%;width:0%;background:var(--vd);transition:width .08s linear"></div></div>
+          <div class="cfg-help" id="cfg-mic-dev-st" style="margin-top:4px"></div>
+          <label class="cfg-label" style="margin-top:10px">Tecla de atalho do teclado para ligar/desligar o microfone (funciona em qualquer tela)
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <input type="text" class="cfg-input" id="cfg-mic-atalho" readonly value="${esc(settings.micAtalho || 'Desativado')}" style="flex:1;min-width:180px;cursor:pointer" title="Clique em Gravar tecla e pressione a combinação desejada">
+              <button type="button" class="btn pri" id="cfg-mic-gravar">Gravar tecla</button>
+              <button type="button" class="btn" id="cfg-mic-limpar">Desativar</button>
+            </div>
+          </label>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+            <button type="button" class="btn" data-mic-preset="CommandOrControl+Shift+M">Ctrl+Shift+M</button>
+            <button type="button" class="btn" data-mic-preset="Alt+M">Alt+M</button>
+            <button type="button" class="btn" data-mic-preset="F9">F9</button>
+            <button type="button" class="btn" data-mic-preset="F8">F8</button>
+          </div>
+          <div class="cfg-help" id="cfg-mic-atalho-st" style="margin-top:6px">Clique em <b>Gravar tecla</b> e pressione a tecla ou combinação desejada (ex.: <code>F9</code>, <code>Alt+M</code> ou <code>Ctrl+Shift+M</code>).</div>
+        `)}
+
+        ${card('Confirmação pelo nome do agente', ic('mic', 18), `
+          <p class="cfg-help">Quando ativado, o agente só executa comandos de voz se você disser o nome dele primeiro (ex.: <b>“${esc(window.nomeAssistente || 'Furana')}, abra o Spotify”</b> ou <b>“Ei ${esc(window.nomeAssistente || 'Furana')}, que horas são?”</b>). Conversas paralelas no ambiente são ignoradas.</p>
+          <label class="cfg-label" style="display:flex;align-items:center;gap:10px;cursor:pointer">
+            <input type="checkbox" id="cfg-exigir-nome" ${settings.exigirNomeNaOrdem !== false ? 'checked' : ''}>
+            <span>Exigir o nome do agente no início da fala antes de executar uma ordem</span>
+          </label>
+          <div class="cfg-help" id="cfg-exigir-nome-st" style="margin-top:4px"></div>
+        `)}
+
         ${card('Voz — ElevenLabs (até 15 chaves)', br('elevenlabs', 18), `
           <p class="cfg-help">Furana usa a primeira chave disponível e passa para a próxima quando os créditos acabam. Cole até 15 chaves (uma por linha).</p>
           <div class="cfg-xi-list">${xiHtml}</div>
@@ -342,6 +422,29 @@ const T = window.Trabalho;
         </div>
 
         <div class="cfg-secao ${secaoSel === 'modelos' ? 'ativa' : ''}" data-secao="modelos">
+        ${card('Modo de execução da IA (Híbrido vs Mono)', ic('brain', 18), `
+          <p class="cfg-help">Escolha como a ${esc(window.nomeAssistente || 'Furana')} escolhe o modelo entre tarefas locais no PC e pesquisas/perguntas rápidas.</p>
+          <div style="display:grid;gap:8px;margin-bottom:10px">
+            <label class="cfg-pers ${settings.modoIA !== 'mono' ? 'on' : ''}" style="cursor:pointer">
+              <input type="radio" name="cfg-modo-ia" value="hibrido" ${settings.modoIA !== 'mono' ? 'checked' : ''}>
+              <span class="cfg-pers-info"><b>Híbrido (recomendado)</b><small>Usa o <b>OpenCode</b> para tarefas no PC (arquivos, bash, cliques, apps) e a <b>IA rápida</b> para pesquisas e perguntas gerais.</small></span>
+            </label>
+            <label class="cfg-pers ${settings.modoIA === 'mono' ? 'on' : ''}" style="cursor:pointer">
+              <input type="radio" name="cfg-modo-ia" value="mono" ${settings.modoIA === 'mono' ? 'checked' : ''}>
+              <span class="cfg-pers-info"><b>Mono (modelo único)</b><small>Usa <b>somente o modelo escolhido</b> no chat para tudo (tarefas no PC e pesquisas).</small></span>
+            </label>
+          </div>
+          <label class="cfg-label">IA rápida para pesquisas (no modo Híbrido)
+            <select class="cfg-input" id="cfg-modelo-rapido">
+              <option value="" ${!settings.modeloRapidoPesquisa ? 'selected' : ''}>Automática (Agnes AI / Cloudflare / Gemini / Flash)</option>
+              ${(settings.gemini ? ['gemini-api/gemini-2.5-flash'] : []).concat((settings.provedoresExternos || []).filter(m => !m.imagem).map(m => m.id)).map(id =>
+                `<option value="${esc(id)}" ${settings.modeloRapidoPesquisa === id ? 'selected' : ''}>${esc(id)}</option>`
+              ).join('')}
+            </select>
+          </label>
+          <div class="cfg-help" id="cfg-modo-ia-st" style="margin-top:4px">${settings.modoIA === 'mono' ? 'Modo Mono ativo: usando apenas o modelo selecionado para tudo.' : 'Modo Híbrido ativo: OpenCode no PC + IA rápida nas pesquisas.'}</div>
+        `)}
+
         ${card('APIs rápidas (modelos)', ic('zap', 18), `
           <p class="cfg-help">Chaves para os modelos rápidas usados por ${esc(window.nomeAssistente || 'Furana')}. Se já houver uma chave configurada (via .env ou servidor), ela aparece abaixo.</p>
           ${fastHtml('gemini', 'Gemini', 'Google — rápido e multimodal', br('gemini', 22), settings.gemini, 'AIza… / AQ.…')}
@@ -445,6 +548,17 @@ const T = window.Trabalho;
             <button type="button" class="btn pri" id="cfg-ha-salvar">${ic('save')} Salvar e conectar</button>
             <span class="cfg-help cfg-ext-status" id="cfg-ha-status"></span>
           </div>
+        `)}
+
+        ${card('Repositórios Integrados (OSINT, IA & Automação)', ic('cpu'), `
+          <p class="cfg-help">Gerencie os 8 repositórios integrados (IPinfo, Netryx Astra, AIMap, VoidAccess, Open Notebook, AI Job Search, Strix e ComfyUI) no Windows e Linux.</p>
+          <div class="cfg-ext-actions" style="margin-bottom:10px">
+            <button type="button" class="btn" id="cfg-repos-atualizar">🔄 Atualizar status</button>
+            <input type="text" class="cfg-input" id="cfg-ipinfo-q" placeholder="Consultar IP (ex: 8.8.8.8 ou vazio para meu IP)" style="max-width:260px">
+            <button type="button" class="btn pri" id="cfg-ipinfo-btn">🔍 Consultar IPinfo</button>
+          </div>
+          <pre id="cfg-repos-out" class="pt-out" style="display:none;max-height:180px;overflow:auto;margin-bottom:10px"></pre>
+          <div id="cfg-repos-lista" class="cfg-help">Carregando repositórios…</div>
         `)}
 
         ${card('Discord — bot individual', br('discord', 18), `
@@ -553,21 +667,222 @@ const T = window.Trabalho;
         </div>
       </div>`;
 
-    // tema
-    root.querySelectorAll('[data-tema]').forEach(b => b.onclick = () => {
+    // tema (aplica e sincroniza imediatamente com a Barra Superior)
+    root.querySelectorAll('[data-tema]').forEach(b => b.onclick = async () => {
       const t = b.dataset.tema;
       if (window.FuranaUI?.aplicarTema) FuranaUI.aplicarTema(t);
       else document.body.dataset.tema = t;
       settings.tema = t;
-      dirty = true;
       desenhar();
+      try {
+        await fetch('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tema: t }) });
+      } catch {}
     });
-    // paleta de cores
-    root.querySelectorAll('[data-cor]').forEach(b => b.onclick = () => {
-      document.querySelectorAll('[data-cor].on').forEach(x => x.classList.remove('on'));
-      b.classList.add('on');
-      dirty = true;
+    // paleta de cores (aplica e sincroniza imediatamente com o app e Barra Superior)
+    const salvarCorImediata = async (c) => {
+      if (!c) return;
+      settings.cor = c;
+      aplicarCor(c);
+      const inpCustom = root.querySelector('#cfg-cor-custom');
+      if (inpCustom) inpCustom.value = c;
+      root.querySelectorAll('[data-cor]').forEach(x => x.classList.toggle('on', x.dataset.cor.toLowerCase() === c.toLowerCase()));
+      try {
+        await fetch('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cor: c }) });
+      } catch {}
+    };
+    root.querySelectorAll('[data-cor]').forEach(b => b.onclick = () => salvarCorImediata(b.dataset.cor));
+    const corCustomEl = root.querySelector('#cfg-cor-custom');
+    if (corCustomEl) corCustomEl.onchange = () => salvarCorImediata(corCustomEl.value);
+
+    // Barra Superior (Island Bar) — aplica e salva imediatamente
+    const lerIslandDOM = () => ({
+      ativa: root.querySelector('#cfg-isl-ativa')?.checked ?? true,
+      posicao: root.querySelector('#cfg-isl-pos')?.value || 'centro',
+      estilo: root.querySelector('#cfg-isl-estilo')?.value || 'vidro',
+      sempreNoTopo: root.querySelector('#cfg-isl-topo')?.checked ?? true,
     });
+    const salvarIsland = async () => {
+      const ib = lerIslandDOM();
+      settings.islandBar = ib;
+      const stIsl = root.querySelector('#cfg-isl-status');
+      try {
+        const r = await fetch('/api/settings', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ islandBar: ib }),
+        });
+        if (r.ok && stIsl) {
+          stIsl.textContent = ib.ativa ? '✓ Barra Superior atualizada.' : '✓ Barra Superior ocultada.';
+          stIsl.style.color = 'var(--vd)';
+        }
+      } catch (e) {
+        if (stIsl) { stIsl.textContent = '✗ ' + e.message; stIsl.style.color = 'var(--vm)'; }
+      }
+    };
+    ['#cfg-isl-ativa', '#cfg-isl-pos', '#cfg-isl-estilo', '#cfg-isl-topo'].forEach(sel => {
+      const el = root.querySelector(sel);
+      if (el) el.onchange = salvarIsland;
+    });
+
+    // Exigir nome do agente na ordem de voz (salva imediatamente)
+    const chkExigirNome = root.querySelector('#cfg-exigir-nome');
+    if (chkExigirNome) chkExigirNome.onchange = async () => {
+      const v = Boolean(chkExigirNome.checked);
+      settings.exigirNomeNaOrdem = v;
+      try { window.dispatchEvent(new CustomEvent('furana:exigir-nome', { detail: v })); } catch {}
+      const stN = root.querySelector('#cfg-exigir-nome-st');
+      try {
+        const r = await fetch('/api/settings', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ exigirNomeNaOrdem: v }),
+        });
+        if (r.ok && stN) {
+          stN.textContent = v ? '✓ Ativado — só executará ordens que começarem com o nome do agente.' : '✓ Desativado — escuta qualquer fala sem exigir o nome.';
+          stN.style.color = 'var(--vd)';
+        }
+      } catch (e) {
+        if (stN) { stN.textContent = '✗ ' + e.message; stN.style.color = 'var(--vm)'; }
+      }
+    };
+
+    // Escolha do microfone e tecla de atalho global
+    const selMic = root.querySelector('#cfg-mic-device');
+    const btnMicRef = root.querySelector('#cfg-mic-refresh');
+    const stMicDev = root.querySelector('#cfg-mic-dev-st');
+    async function listarMicrofones(pedirPermissao = false) {
+      if (!selMic || !navigator.mediaDevices?.enumerateDevices) return;
+      try {
+        if (pedirPermissao && navigator.mediaDevices.getUserMedia) {
+          try {
+            const sTmp = await navigator.mediaDevices.getUserMedia({ audio: true });
+            sTmp.getTracks().forEach(t => t.stop());
+          } catch {}
+        }
+        let devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+        if (!pedirPermissao && devs.length && devs.every(d => !d.label) && navigator.mediaDevices.getUserMedia) {
+          try {
+            const sTmp = await navigator.mediaDevices.getUserMedia({ audio: true });
+            sTmp.getTracks().forEach(t => t.stop());
+            devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+          } catch {}
+        }
+        const atual = settings.micDeviceId || '';
+        selMic.innerHTML = '<option value="">Padrão do sistema</option>' + devs.map((d, idx) =>
+          `<option value="${esc(d.deviceId)}" ${d.deviceId === atual ? 'selected' : ''}>${esc(d.label || ('Microfone ' + (idx + 1)))}</option>`
+        ).join('');
+        if (atual && !devs.some(d => d.deviceId === atual)) {
+          selMic.insertAdjacentHTML('beforeend', `<option value="${esc(atual)}" selected>Dispositivo salvo (desconectado)</option>`);
+        }
+        if (stMicDev) stMicDev.textContent = devs.length ? `${devs.length} microfone(s) encontrado(s).` : 'Nenhum microfone encontrado.';
+      } catch (e) {
+        if (stMicDev) { stMicDev.textContent = 'Não foi possível listar microfones: ' + e.message; stMicDev.style.color = 'var(--vm)'; }
+      }
+    }
+    listarMicrofones(false);
+    if (btnMicRef) btnMicRef.onclick = () => listarMicrofones(true);
+    const btnMicTest = root.querySelector('#cfg-mic-testar');
+    const meterMic = root.querySelector('#cfg-mic-meter');
+    if (btnMicTest) btnMicTest.onclick = async () => {
+      btnMicTest.disabled = true;
+      if (stMicDev) { stMicDev.textContent = 'Fale algo por 3 segundos…'; stMicDev.style.color = 'var(--am)'; }
+      let stTmp = null, acTmp = null, ivTmp = null;
+      try {
+        const devId = selMic?.value || '';
+        stTmp = await navigator.mediaDevices.getUserMedia({ audio: devId ? { deviceId: { exact: devId } } : true });
+        acTmp = new AudioContext();
+        const src = acTmp.createMediaStreamSource(stTmp);
+        const an = acTmp.createAnalyser(); an.fftSize = 512;
+        src.connect(an);
+        const arr = new Uint8Array(an.fftSize);
+        let pico = 0;
+        ivTmp = setInterval(() => {
+          an.getByteTimeDomainData(arr);
+          let s = 0; for (let i = 0; i < arr.length; i++) { const v = (arr[i] - 128) / 128; s += v * v; }
+          const rms = Math.sqrt(s / arr.length);
+          if (rms > pico) pico = rms;
+          if (meterMic) meterMic.style.width = Math.min(100, Math.round(rms * 450)) + '%';
+        }, 60);
+        await new Promise(r => setTimeout(r, 3000));
+        clearInterval(ivTmp);
+        if (meterMic) meterMic.style.width = '0%';
+        if (stMicDev) {
+          stMicDev.textContent = pico > 0.008 ? `✓ Microfone funcionando! (nível de pico: ${Math.round(pico * 100)}%)` : '⚠ Nenhum som detectado neste microfone. Tente outro dispositivo na lista ou verifique o volume do sistema.';
+          stMicDev.style.color = pico > 0.008 ? 'var(--vd)' : 'var(--vm)';
+        }
+      } catch (e) {
+        if (stMicDev) { stMicDev.textContent = '✗ Erro ao abrir microfone: ' + e.message; stMicDev.style.color = 'var(--vm)'; }
+      } finally {
+        clearInterval(ivTmp);
+        try { stTmp?.getTracks().forEach(t => t.stop()); } catch {}
+        try { acTmp?.close(); } catch {}
+        btnMicTest.disabled = false;
+      }
+    };
+    if (selMic) selMic.onchange = async () => {
+      const id = selMic.value || '';
+      settings.micDeviceId = id;
+      try { window.dispatchEvent(new CustomEvent('furana:mic-device', { detail: id })); } catch {}
+      try {
+        const r = await fetch('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ micDeviceId: id }) });
+        if (r.ok && stMicDev) { stMicDev.textContent = '✓ Microfone atualizado e aplicado.'; stMicDev.style.color = 'var(--vd)'; }
+      } catch (e) {
+        if (stMicDev) { stMicDev.textContent = '✗ ' + e.message; stMicDev.style.color = 'var(--vm)'; }
+      }
+    };
+
+    const inpAtalho = root.querySelector('#cfg-mic-atalho');
+    const btnGravarAtalho = root.querySelector('#cfg-mic-gravar');
+    const btnLimparAtalho = root.querySelector('#cfg-mic-limpar');
+    const stAtalho = root.querySelector('#cfg-mic-atalho-st');
+    const formatarAtalho = acc => acc ? String(acc).replace(/CommandOrControl/g, 'Ctrl') : 'Desativado';
+    if (inpAtalho) inpAtalho.value = formatarAtalho(settings.micAtalho);
+    async function salvarAtalhoMic(acc) {
+      settings.micAtalho = acc || '';
+      if (inpAtalho) inpAtalho.value = formatarAtalho(settings.micAtalho);
+      try {
+        const r = await fetch('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ micAtalho: settings.micAtalho }) });
+        if (r.ok && stAtalho) {
+          stAtalho.textContent = settings.micAtalho ? `✓ Atalho global ativo: ${formatarAtalho(settings.micAtalho)}` : '✓ Atalho de teclado desativado.';
+          stAtalho.style.color = 'var(--vd)';
+        }
+      } catch (e) {
+        if (stAtalho) { stAtalho.textContent = '✗ ' + e.message; stAtalho.style.color = 'var(--vm)'; }
+      }
+    }
+    function eventoParaAccelerator(e) {
+      const mods = [];
+      if (e.ctrlKey || e.metaKey) mods.push('CommandOrControl');
+      if (e.altKey) mods.push('Alt');
+      if (e.shiftKey) mods.push('Shift');
+      const k = e.key;
+      if (['Control', 'Shift', 'Alt', 'Meta', 'OS'].includes(k)) return '';
+      if (!mods.length && ['Enter', ' ', 'Tab', 'Backspace', 'Delete'].includes(k)) return '';
+      const mapa = { ' ': 'Space', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Escape: 'Esc' };
+      let tecla = mapa[k] || (k.length === 1 ? k.toUpperCase() : k);
+      if (/^F\d{1,2}$/i.test(tecla)) tecla = tecla.toUpperCase();
+      return [...mods, tecla].join('+');
+    }
+    if (btnGravarAtalho) btnGravarAtalho.onclick = () => {
+      if (inpAtalho) inpAtalho.value = 'Pressione a tecla…';
+      if (stAtalho) { stAtalho.textContent = 'Aguardando tecla… (Esc para cancelar)'; stAtalho.style.color = 'var(--am)'; }
+      const onKey = (ev) => {
+        ev.preventDefault(); ev.stopPropagation();
+        if (ev.key === 'Escape') {
+          window.removeEventListener('keydown', onKey, true);
+          if (inpAtalho) inpAtalho.value = formatarAtalho(settings.micAtalho);
+          if (stAtalho) { stAtalho.textContent = 'Gravação cancelada.'; stAtalho.style.color = 'var(--mu)'; }
+          return;
+        }
+        const acc = eventoParaAccelerator(ev);
+        if (!acc) return;
+        window.removeEventListener('keydown', onKey, true);
+        salvarAtalhoMic(acc);
+      };
+      window.addEventListener('keydown', onKey, true);
+    };
+    if (btnLimparAtalho) btnLimparAtalho.onclick = () => salvarAtalhoMic('');
+    root.querySelectorAll('[data-mic-preset]').forEach(b => b.onclick = () => salvarAtalhoMic(b.dataset.micPreset));
     // personalidade (aplica e salva imediatamente ao clicar)
     root.querySelectorAll('input[name="cfg-pers"]').forEach(inp => {
       inp.onchange = async () => {
@@ -991,6 +1306,100 @@ const T = window.Trabalho;
     if (emailCarregado) renderizarEmailCard(root);
     else carregarContas().then(() => renderizarEmailCard(root));
 
+    // ---- Repositórios Integrados ----
+    const reposLista = root.querySelector('#cfg-repos-lista');
+    const reposOut = root.querySelector('#cfg-repos-out');
+    const mostrarOutRepos = (txt) => {
+      if (!reposOut) return;
+      reposOut.style.display = txt ? 'block' : 'none';
+      reposOut.textContent = txt || '';
+    };
+    async function carregarReposCard() {
+      if (!reposLista) return;
+      try {
+        const r = await fetch('/api/repos/status');
+        const j = await r.json();
+        const repos = j.repos || [];
+        const rt = j.runtimes || {};
+        const rtTxt = `Sistema: ${j.plataforma} · Python: ${rt.python ? '✓' : '✗'} · Git: ${rt.git ? '✓' : '✗'} · Docker: ${rt.docker ? '✓' : '✗'} · Pasta: ${j.reposDir || ''}`;
+        reposLista.innerHTML = `<div class="cfg-help" style="margin-bottom:8px">${esc(rtTxt)}</div>` + repos.map(rp => `
+          <div class="cfg-fast" style="margin-bottom:8px">
+            <div class="cfg-fast-head">
+              <div>
+                <b>${esc(rp.nome)}</b>
+                <small>${esc(rp.categoria)} · ${esc(rp.repo)}</small>
+              </div>
+              <span class="cfg-badge ${rp.online || rp.instalado ? 'ok' : 'off'}">${rp.online ? 'ONLINE' : (rp.instalado ? 'INSTALADO' : 'NÃO INSTALADO')}</span>
+            </div>
+            <p class="cfg-help" style="margin:6px 0">${esc(rp.desc)}</p>
+            <div class="cfg-ext-actions" style="flex-wrap:wrap">
+              <button type="button" class="btn" data-repo-inst="${esc(rp.id)}">${rp.instalado ? '🔄 Atualizar / Reinstalar' : '⬇ Instalar / Clonar'}</button>
+              ${rp.tipo === 'servico' || rp.id === 'netryx-astra' ? `
+                <button type="button" class="btn pri" data-repo-start="${esc(rp.id)}">▶ Iniciar</button>
+                <button type="button" class="btn" data-repo-stop="${esc(rp.id)}">⏹ Parar</button>
+              ` : ''}
+              ${rp.urlServico ? `<a class="btn" href="${esc(rp.urlServico)}" target="_blank" rel="noopener">🌐 Abrir (${esc(rp.urlServico)})</a>` : ''}
+              <a class="btn" href="${esc(rp.url)}" target="_blank" rel="noopener">GitHub</a>
+            </div>
+          </div>`).join('');
+
+        reposLista.querySelectorAll('[data-repo-inst]').forEach(b => b.onclick = async () => {
+          const id = b.dataset.repoInst;
+          b.disabled = true;
+          mostrarOutRepos(`Instalando/clonando ${id}… Isso pode levar alguns minutos.`);
+          try {
+            const r2 = await fetch('/api/repos/instalar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) });
+            const j2 = await r2.json();
+            mostrarOutRepos(j2.ok ? (j2.stdout || '✓ Concluído!') : ('Erro: ' + (j2.erro || j2.stderr || 'falha')));
+            await carregarReposCard();
+          } catch (e) { mostrarOutRepos('Erro: ' + e.message); }
+          finally { b.disabled = false; }
+        });
+
+        reposLista.querySelectorAll('[data-repo-start]').forEach(b => b.onclick = async () => {
+          const id = b.dataset.repoStart;
+          b.disabled = true;
+          mostrarOutRepos(`Iniciando ${id}…`);
+          try {
+            const r2 = await fetch('/api/repos/servico', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, acao: 'start' }) });
+            const j2 = await r2.json();
+            mostrarOutRepos(j2.ok ? `✓ ${id} iniciado! ${j2.url ? 'URL: ' + j2.url : ''}` : ('Erro: ' + (j2.erro || j2.stderr || 'falha')));
+            setTimeout(carregarReposCard, 1200);
+          } catch (e) { mostrarOutRepos('Erro: ' + e.message); }
+          finally { b.disabled = false; }
+        });
+
+        reposLista.querySelectorAll('[data-repo-stop]').forEach(b => b.onclick = async () => {
+          const id = b.dataset.repoStop;
+          b.disabled = true;
+          try {
+            const r2 = await fetch('/api/repos/servico', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, acao: 'stop' }) });
+            const j2 = await r2.json();
+            mostrarOutRepos(j2.ok ? `✓ ${id} parado.` : ('Erro: ' + (j2.erro || 'falha')));
+            await carregarReposCard();
+          } catch (e) { mostrarOutRepos('Erro: ' + e.message); }
+          finally { b.disabled = false; }
+        });
+      } catch (e) {
+        reposLista.textContent = 'Erro ao carregar repositórios: ' + e.message;
+      }
+    }
+    if (reposLista) carregarReposCard();
+    const bReposAtualizar = root.querySelector('#cfg-repos-atualizar');
+    if (bReposAtualizar) bReposAtualizar.onclick = () => carregarReposCard();
+    const bIpinfo = root.querySelector('#cfg-ipinfo-btn');
+    if (bIpinfo) bIpinfo.onclick = async () => {
+      const q = root.querySelector('#cfg-ipinfo-q')?.value.trim() || '';
+      bIpinfo.disabled = true;
+      mostrarOutRepos('Consultando IPinfo…');
+      try {
+        const r2 = await fetch('/api/repos/ipinfo?q=' + encodeURIComponent(q));
+        const j2 = await r2.json();
+        mostrarOutRepos(j2.ok ? JSON.stringify(j2.dados || j2.bruto, null, 2) : ('Erro: ' + (j2.erro || 'falha')));
+      } catch (e) { mostrarOutRepos('Erro: ' + e.message); }
+      finally { bIpinfo.disabled = false; }
+    };
+
     // Kimi K3 status
     const bK3Status = root.querySelector('#cfg-k3-status');
     const tK3Status = root.querySelector('#cfg-k3-status-txt');
@@ -1116,6 +1525,32 @@ const T = window.Trabalho;
       salvarSelecaoModelos(primeiro, '✓ Modelos recomendados selecionados.');
     };
 
+    // Modo de execução da IA (Híbrido vs Mono) — salva imediatamente
+    const salvarModoIA = async () => {
+      const mVal = root.querySelector('input[name="cfg-modo-ia"]:checked')?.value === 'mono' ? 'mono' : 'hibrido';
+      const mRap = root.querySelector('#cfg-modelo-rapido')?.value || '';
+      settings.modoIA = mVal;
+      settings.modeloRapidoPesquisa = mRap;
+      root.querySelectorAll('input[name="cfg-modo-ia"]').forEach(r => r.closest('label')?.classList.toggle('on', r.checked));
+      const stM = root.querySelector('#cfg-modo-ia-st');
+      try {
+        const r = await fetch('/api/settings', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ modoIA: mVal, modeloRapidoPesquisa: mRap }),
+        });
+        if (r.ok && stM) {
+          stM.textContent = mVal === 'mono' ? '✓ Modo Mono ativo — usa apenas o modelo selecionado para tudo.' : '✓ Modo Híbrido ativo — OpenCode para tarefas no PC e IA rápida para pesquisas.';
+          stM.style.color = 'var(--vd)';
+        }
+      } catch (e) {
+        if (stM) { stM.textContent = '✗ ' + e.message; stM.style.color = 'var(--vm)'; }
+      }
+    };
+    root.querySelectorAll('input[name="cfg-modo-ia"]').forEach(r => r.onchange = salvarModoIA);
+    const selRapido = root.querySelector('#cfg-modelo-rapido');
+    if (selRapido) selRapido.onchange = salvarModoIA;
+
     const btnModLimpar = root.querySelector('#cfg-modelo-limpar');
     if (btnModLimpar) btnModLimpar.onclick = () => {
       root.querySelectorAll('#cfg-modelos-lista input[data-modelo]').forEach(inp => {
@@ -1177,6 +1612,15 @@ const T = window.Trabalho;
       const personalidadeEscolhida = root.querySelector('input[name="cfg-pers"]:checked')?.value || settings.personalidade || 'furana';
       const modelosEscolhidos = [...root.querySelectorAll('input[data-modelo]:checked')].map(i => i.dataset.modelo);
       const abrirJanelaAoIniciar = root.querySelector('#cfg-iniciar-ao-ligar')?.checked ?? settings.abrirJanelaAoIniciar ?? false;
+      const exigirNomeNaOrdem = root.querySelector('#cfg-exigir-nome')?.checked ?? (settings.exigirNomeNaOrdem !== false);
+      const modoIAEscolhido = root.querySelector('input[name="cfg-modo-ia"]:checked')?.value === 'mono' ? 'mono' : (settings.modoIA || 'hibrido');
+      const modeloRapidoEscolhido = root.querySelector('#cfg-modelo-rapido')?.value ?? (settings.modeloRapidoPesquisa || '');
+      const islandBarParaSalvar = {
+        ativa: root.querySelector('#cfg-isl-ativa')?.checked ?? (settings.islandBar?.ativa !== false),
+        posicao: root.querySelector('#cfg-isl-pos')?.value || settings.islandBar?.posicao || 'centro',
+        estilo: root.querySelector('#cfg-isl-estilo')?.value || settings.islandBar?.estilo || 'vidro',
+        sempreNoTopo: root.querySelector('#cfg-isl-topo')?.checked ?? (settings.islandBar?.sempreNoTopo !== false),
+      };
       const haParaSalvar = {
         url: root.querySelector('#cfg-ha-url')?.value.trim() ?? (settings.homeAssistant && settings.homeAssistant.url) ?? '',
         token: root.querySelector('#cfg-ha-token')?.value.trim() ?? (settings.homeAssistant && settings.homeAssistant.token) ?? '',
@@ -1184,7 +1628,7 @@ const T = window.Trabalho;
       try {
         const r = await fetch('/api/settings', {
           method: 'PUT', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ elevenlabs, gemini, openai, anthropic, agnes, cloudflareToken, cloudflareAccountId, tema: settings.tema || document.body.dataset.tema, cor: corEscolhida, personalidade: personalidadeEscolhida, modelosPreferidos: modelosEscolhidos, homeAssistant: haParaSalvar, abrirJanelaAoIniciar, iniciarEmSegundoPlano: !abrirJanelaAoIniciar })
+          body: JSON.stringify({ elevenlabs, gemini, openai, anthropic, agnes, cloudflareToken, cloudflareAccountId, tema: settings.tema || document.body.dataset.tema, cor: corEscolhida, personalidade: personalidadeEscolhida, modelosPreferidos: modelosEscolhidos, modoIA: modoIAEscolhido, modeloRapidoPesquisa: modeloRapidoEscolhido, exigirNomeNaOrdem, islandBar: islandBarParaSalvar, homeAssistant: haParaSalvar, abrirJanelaAoIniciar, iniciarEmSegundoPlano: !abrirJanelaAoIniciar })
         });
         const j = await r.json();
         if (!r.ok) throw new Error(j.error || 'falha ' + r.status);

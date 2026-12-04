@@ -47,7 +47,15 @@
     if (typeof window.aplicarFiltroOrb === 'function') window.aplicarFiltroOrb();
   }
   const temaAtual = () => document.body.dataset.tema === 'claro' ? 'claro' : 'escuro';
-  const alternarTema = () => aplicarTema(temaAtual() === 'claro' ? 'escuro' : 'claro');
+  const alternarTema = () => {
+    const novo = temaAtual() === 'claro' ? 'escuro' : 'claro';
+    aplicarTema(novo);
+    try { fetch('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tema: novo }) }).catch(() => {}); } catch {}
+  };
+  window.addEventListener('storage', e => {
+    if (e.key === LS.tema && e.newValue) aplicarTema(e.newValue);
+    if (e.key === 'furana-cor' && e.newValue && typeof window.aplicarCor === 'function') window.aplicarCor(e.newValue);
+  });
 
   /* ---------- densidade ---------- */
   function aplicarDensidade(d) {

@@ -1,6 +1,6 @@
 {
   "name": "furana",
-  "version": "0.5.7",
+  "version": "0.5.8",
   "private": true,
   "description": "Furana assistente de voz para desktop, sobre o OpenCode",
   "scripts": {
@@ -36,6 +36,7 @@
     },
     "files": [
       "main.js",
+      "preload-island.js",
       "server.js",
       "provedores-externos.js",
       "globe-server.mjs",
@@ -48,6 +49,7 @@
       "core/**/*",
       "tools/openwakeword_bridge.py",
       "tools/baixar-skills.js",
+      "tools/bin/**/*",
       "opencode.json",
       ".env.example",
       "public/**/*",

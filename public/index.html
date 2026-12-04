@@ -596,6 +596,20 @@ const ST = { idle: ['ONLINE', 'var(--vd)', 'Pronta. Fale ou escreva para a Furan
 window.nomeAssistente = localStorage.getItem('furana-nome-assistente') || 'Furana';
 window.idPersonalidade = localStorage.getItem('furana-id-assistente') || (window.nomeAssistente || 'Furana').toLowerCase();
 window.especialidadeAssistente = localStorage.getItem('furana-esp-assistente') || 'Assistente pessoal e analista de dados';
+window.exigirNomeNaOrdem = localStorage.getItem('furana-exigir-nome') !== '0';
+function atualizarDicaEscuta() {
+  const n = window.nomeAssistente || 'Furana';
+  ST.listening[2] = window.exigirNomeNaOrdem
+    ? `Ouvindo… comece com “${n}” para dar uma ordem`
+    : 'Ouvindo… pode falar';
+  if (document.body.dataset.s === 'listening' && $('#dica')) $('#dica').textContent = ST.listening[2];
+}
+atualizarDicaEscuta();
+window.addEventListener('furana:exigir-nome', e => {
+  window.exigirNomeNaOrdem = Boolean(e?.detail);
+  try { localStorage.setItem('furana-exigir-nome', window.exigirNomeNaOrdem ? '1' : '0'); } catch {}
+  atualizarDicaEscuta();
+});
 window.aplicarNomeAssistente = function(nome, info = {}) {
   const n = String(nome || 'Furana').trim() || 'Furana';
   const pid = String((info && info.id) || n).trim().toLowerCase() || 'furana';
@@ -639,8 +653,9 @@ window.aplicarNomeAssistente = function(nome, info = {}) {
   ST.idle[2] = 'Pronto. Fale ou escreva para ' + n;
   ST.sleep[2] = `Toque em “Acordar ${n}”`;
   ST.texto[2] = `Escreva para ${n} e tecle Enter`;
+  atualizarDicaEscuta();
   const sAt = document.body.dataset.s || 'idle';
-  if (['idle', 'sleep', 'texto'].includes(sAt) && $('#dica')) $('#dica').textContent = ST[sAt][2];
+  if (['idle', 'sleep', 'texto', 'listening'].includes(sAt) && $('#dica')) $('#dica').textContent = ST[sAt][2];
   $$('#feed .r.fu .t b').forEach(b => { b.textContent = n; });
   if (mudou && typeof ttsCache !== 'undefined') ttsCache.clear();
   try { window.dispatchEvent(new CustomEvent('furana:nome', { detail: { nome: n, especialidade: window.especialidadeAssistente } })); } catch {}
@@ -815,6 +830,20 @@ async function poll() {
   try {
     const s = await (await fetch('/api/status')).json(); tratamento = s.tratamento; ttsAvail = s.voz === 'elevenlabs'; if (!S.modelo && s.modelo) S.modelo = s.modelo;
     if (s.nomeAssistente && window.aplicarNomeAssistente) window.aplicarNomeAssistente(s.nomeAssistente, { id: s.personalidade, especialidade: s.especialidadeAssistente, falaInicial: s.falaInicialAssistente });
+    if (s.exigirNomeNaOrdem !== undefined) {
+      window.exigirNomeNaOrdem = Boolean(s.exigirNomeNaOrdem);
+      try { localStorage.setItem('furana-exigir-nome', window.exigirNomeNaOrdem ? '1' : '0'); } catch {}
+      atualizarDicaEscuta();
+    }
+    if (s.micDeviceId !== undefined) {
+      const novoMic = String(s.micDeviceId || '');
+      if (novoMic !== (window.micDeviceId || '')) {
+        window.micDeviceId = novoMic;
+        try { localStorage.setItem('furana-mic-id', novoMic); } catch {}
+        if (micStream) reiniciarMicrofoneAtivo();
+      }
+    }
+    if (s.micAtalho !== undefined) window.micAtalhoAtual = String(s.micAtalho || '');
     aviso('agente', s.agente || !s.opencode ? '' : 'Modo rápido desligado: o OpenCode não carregou o agente "furana". Inicie pelo node server.js ou rode "opencode serve" dentro da pasta da Furana.');
     $('#k-ping').textContent = s.opencode ? s.ms + ' ms' : 'offline'; $('#k-ping').style.color = s.opencode ? '' : 'var(--vm)';
     $('#c-ac').textContent = s.acesso; $('#c-bl').textContent = s.bloqueados; $('#c-in').textContent = `${s.integracoes}/${s.integracoesTotal}`;
@@ -898,9 +927,34 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 // No app (Electron) não existe o reconhecimento de voz do Chrome: o app grava a fala, detecta o fim pelo silêncio e transcreve no ElevenLabs.
 const STT = !SR || /Electron/i.test(navigator.userAgent);
 let micStream = null, micCtx = null, micSrc = null, micMute = null;
+window.micDeviceId = (() => { try { return localStorage.getItem('furana-mic-id') || ''; } catch { return ''; } })();
+function reiniciarMicrofoneAtivo() {
+  try { if (micStream) micStream.getTracks().forEach(t => t.stop()); } catch {}
+  micStream = null;
+  micSrc = null;
+  if (typeof stopRec === 'function') stopRec();
+  if (awake && mode === 'voice' && !muted && !busy && !speaking && !blocked) {
+    setTimeout(() => { try { listen(); } catch {} }, 150);
+  }
+}
+window.addEventListener('furana:mic-device', e => {
+  window.micDeviceId = String(e?.detail || '');
+  try { localStorage.setItem('furana-mic-id', window.micDeviceId); } catch {}
+  reiniciarMicrofoneAtivo();
+});
 async function micInit() {
+  if (micCtx && micCtx.state === 'suspended') await micCtx.resume();
   if (micStream && micStream.active) return;
-  micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  const baseAudio = { echoCancellation: false, noiseSuppression: false, autoGainControl: true };
+  if (window.micDeviceId) {
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: { ...baseAudio, deviceId: { exact: window.micDeviceId } } });
+    } catch {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: baseAudio });
+    }
+  } else {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: baseAudio });
+  }
   micCtx = micCtx || new AudioContext(); if (micCtx.state === 'suspended') await micCtx.resume();
   micSrc = micCtx.createMediaStreamSource(micStream);
   micMute = micMute || micCtx.createGain(); micMute.gain.value = 0; micMute.connect(micCtx.destination); // o processador só roda se estiver ligado à saída (sem som)
@@ -915,7 +969,10 @@ function wavBlob(chunks, sr) { // junta os pedaços, reduz para 16 kHz mono e mo
   const h = new DataView(new ArrayBuffer(44)), w = (p, t) => [...t].forEach((ch, i) => h.setUint8(p + i, ch.charCodeAt(0)));
   w(0, 'RIFF'); h.setUint32(4, 36 + m * 2, true); w(8, 'WAVE'); w(12, 'fmt '); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
   h.setUint32(24, to, true); h.setUint32(28, to * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); w(36, 'data'); h.setUint32(40, m * 2, true);
-  return new Blob([h, pcm], { type: 'audio/wav' });
+  const out = new Uint8Array(44 + pcm.byteLength);
+  out.set(new Uint8Array(h.buffer), 0);
+  out.set(new Uint8Array(pcm.buffer), 44);
+  return out;
 }
 function listenSTT() {
   const h = rec = { onend: null, abort() { h.cancel = true; soltar(); } };
@@ -923,21 +980,25 @@ function listenSTT() {
   const falha = e => { rec = null; if (/NotAllowed|Permission|Denied/i.test(e.name + e.message)) { blocked = true; aviso('mic', 'Microfone bloqueado. Libere o microfone nas configurações do sistema e toque no microfone.'); } else aviso('mic', 'Não consegui abrir o microfone: ' + e.message); };
   micInit().then(() => {
     if (h.cancel) return;
-    const sr = micCtx.sampleRate, dur = 4096 / sr; node = micCtx.createScriptProcessor(4096, 1, 1);
-    let pre = [], buf = null, calib = [], thr = 0.015, hit = 0, quiet = 0, loud = 0;
+    const sr = micCtx.sampleRate, dur = 4096 / sr; node = window._micNode = micCtx.createScriptProcessor(4096, 1, 1);
+    let pre = [], buf = null, calib = [], noiseFloor = 0.001, thr = 0.004, hit = 0, quiet = 0, loud = 0;
+    const trLabel = micStream?.getAudioTracks?.()?.[0]?.label || 'desconhecido';
+    console.warn('[MIC] escutando:', trLabel, 'sr=', sr, 'ctx=', micCtx.state);
     node.onaudioprocess = ev => {
       if (h.cancel || !node) return;
       const c = new Float32Array(ev.inputBuffer.getChannelData(0)); let s = 0; for (let i = 0; i < c.length; i++) s += c[i] * c[i];
       const rms = Math.sqrt(s / c.length);
+      window._micLastRms = rms;
       if (!buf) {
         pre.push(c); if (pre.length > 6) pre.shift();                  // guarda ~0,5 s antes da fala para não cortar o começo
-        if (calib.length < 5) { calib.push(rms); if (calib.length === 5) thr = Math.min(0.08, Math.max(0.015, Math.min(...calib) * 3)); return; } // mede o ruído do ambiente
+        if (calib.length < 4) { calib.push(rms); if (calib.length === 4) { noiseFloor = Math.min(...calib); thr = Math.min(0.035, Math.max(0.003, noiseFloor * 2.2)); console.warn('[MIC] calib:', 'floor=', noiseFloor.toFixed(5), 'thr=', thr.toFixed(5)); } return; }
+        if (rms <= thr) { noiseFloor = noiseFloor * 0.94 + rms * 0.06; thr = Math.min(0.035, Math.max(0.003, noiseFloor * 2.2)); }
         hit = rms > thr ? hit + 1 : 0;
         if (hit >= 2) { buf = pre.slice(); loud = hit; quiet = 0; $('#dica').textContent = 'Ouvindo…'; }
         return;
       }
       buf.push(c); if (rms > thr) { loud++; quiet = 0; } else quiet++;
-      if (quiet * dur >= 1.3 || buf.length * dur >= 30) fim(buf, loud);   // 1,3 s de silêncio (ou 30 s) encerra a fala
+      if (quiet * dur >= 1.2 || buf.length * dur >= 20) fim(buf, loud);   // 1,2 s de silêncio (ou 20 s) encerra a fala
     };
     micSrc.connect(node); node.connect(micMute); aviso('mic', ''); state('listening');
     const fim = async (b, l) => {
@@ -949,10 +1010,70 @@ function listenSTT() {
         const j = await r.json(); if (h.cancel) return;
         if (j.error) { rec = null; aviso('sr', j.error); if (r.status !== 501) setTimeout(listen, 3000); return; }
         rec = null; aviso('sr', ''); const t = (j.text || '').trim();
-        if (t.replace(/[^\p{L}\p{N}]/gu, '').length > 1) send(t); else listen();
+        if (t.replace(/[^\p{L}\p{N}]/gu, '').length > 1) processarFalaVoz(t); else listen();
       } catch (e) { if (h.cancel) return; rec = null; aviso('sr', 'Não consegui transcrever: ' + e.message); setTimeout(listen, 3000); }
     };
   }).catch(falha);
+}
+const ALIASES_AGENTE = {
+  furana: ['furana', 'furanna', 'furanha', 'forana', 'fulana', 'fura na', 'purana', 'hurana', 'frana'],
+  atlas: ['atlas'],
+  nexus: ['nexus', 'nexo', 'nexos'],
+  orion: ['orion', 'orio'],
+  echo: ['echo', 'eco', 'eko'],
+  cipher: ['cipher', 'saifer', 'sifer', 'cifer'],
+  helix: ['helix', 'elix'],
+  vortex: ['vortex', 'vorteks'],
+  prometheus: ['prometheus', 'prometeus', 'prometeu'],
+};
+function normalizarComMapa(str) {
+  let norm = '';
+  const mapa = [];
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    for (let j = 0; j < ch.length; j++) { norm += ch[j]; mapa.push(i); }
+  }
+  mapa.push(str.length);
+  return { norm, mapa };
+}
+function aliasesAgenteAtual() {
+  const id = String(window.idPersonalidade || 'furana').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const nome = String(window.nomeAssistente || 'Furana').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const lista = [...new Set([nome, id, ...(ALIASES_AGENTE[id] || [])].filter(Boolean))];
+  return lista.sort((a, b) => b.length - a.length);
+}
+function extrairOrdemComNome(texto) {
+  const orig = String(texto || '').trim();
+  if (!orig) return { ok: false, ordem: '', apenasNome: false };
+  const { norm, mapa } = normalizarComMapa(orig);
+  const aliases = aliasesAgenteAtual().map(a => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const saud = '(?:(?:ei|oi|ola|hey|ok|fala|alo|e ai|bom dia|boa tarde|boa noite)[\\s,.:;!?-]+)?';
+  const re = new RegExp(`^[\\s"“”'‘’,.!?-]*${saud}(?:${aliases.join('|')})(?=$|[\\s,.:;!?-]+)[\\s,.:;!?-]*`, 'i');
+  const m = re.exec(norm);
+  if (!m) return { ok: false, ordem: '', apenasNome: false };
+  const resto = orig.slice(mapa[m[0].length]).trim();
+  return { ok: true, ordem: resto, apenasNome: resto.replace(/[^\p{L}\p{N}]/gu, '').length === 0 };
+}
+function processarFalaVoz(texto) {
+  const t = String(texto || '').trim();
+  if (!t) return listen();
+  if (!window.exigirNomeNaOrdem) return send(t);
+  const nome = window.nomeAssistente || 'Furana';
+  const res = extrairOrdemComNome(t);
+  if (!res.ok) {
+    $('#dica').textContent = `Ouvi “${corta(t, 45)}” — comece com “${nome}” para dar uma ordem`;
+    setTimeout(() => { if (!busy && !speaking && mode === 'voice') listen(); }, 1400);
+    return;
+  }
+  if (res.apenasNome) {
+    face('alegre');
+    const msg = `Sim? Diga “${nome}, [sua ordem]”`;
+    $('#dica').textContent = msg;
+    cap(msg, 4000);
+    setTimeout(() => { if (!busy && !speaking && mode === 'voice') listen(); }, 350);
+    return;
+  }
+  send(res.ordem);
 }
 function listen() {
   if (!awake || mode !== 'voice' || busy || speaking || muted || blocked || rec) return;
@@ -961,7 +1082,7 @@ function listen() {
   const r = rec = new SR(); r.lang = 'pt-BR'; r.interimResults = true;
   r.onresult = e => {
     const t = [...e.results].map(x => x[0].transcript).join(''); $('#dica').textContent = '“' + t + '”';
-    if (e.results[e.results.length - 1].isFinal) { r.onend = null; rec = null; send(t); }
+    if (e.results[e.results.length - 1].isFinal) { r.onend = null; rec = null; processarFalaVoz(t); }
   };
   r.onerror = e => { if (/not-allowed|service-not-allowed/.test(e.error)) { blocked = true; aviso('mic', 'Microfone bloqueado. Libere no cadeado da barra de endereço e toque no microfone.'); } };
   r.onend = () => { rec = null; if (mode === 'voice' && !busy && !speaking) setTimeout(listen, 250); };
@@ -970,10 +1091,10 @@ function listen() {
 function stopRec() { if (rec) { rec.onend = null; try { rec.abort(); } catch {} rec = null; } }
 
 /* ---------- conversa ---------- */
-const limpa = t => t.replace(/<(?:antml:)?function_calls[\s\S]*?(?:<\/(?:antml:)?function_calls>|$)/gi, '').replace(/<\/?(?:antml:[a-z0-9_:-]+|function_calls|invoke|parameter)\b[^>]*>/gi, '').replace(/https?:\/\/\S+/g, '').replace(/[*_`#>~|]/g, '').replace(/\s+/g, ' ').trim();
+const limpa = t => t.replace(/<(?:antml:)?function_calls[\s\S]*?(?:<\/(?:antml:)?function_calls>|$)/gi, '').replace(/<tool_call[\s\S]*?(?:<\/tool_call>|$)/gi, '').replace(/<\/?(?:antml:[a-z0-9_:-]+|function_calls|invoke|parameter|tool_call)\b[^>]*>/gi, '').replace(/https?:\/\/\S+/g, '').replace(/[*_`#>~|]/g, '').replace(/\s+/g, ' ').trim();
 function parse(raw) {
   const ui = [];
-  raw = String(raw || '').replace(/<(?:antml:)?function_calls[\s\S]*?(?:<\/(?:antml:)?function_calls>|$)/gi, '').replace(/<\/?(?:antml:[a-z0-9_:-]+|function_calls|invoke|parameter)\b[^>]*>/gi, '');
+  raw = String(raw || '').replace(/<(?:antml:)?function_calls[\s\S]*?(?:<\/(?:antml:)?function_calls>|$)/gi, '').replace(/<tool_call[\s\S]*?(?:<\/tool_call>|$)/gi, '').replace(/<\/?(?:antml:[a-z0-9_:-]+|function_calls|invoke|parameter|tool_call)\b[^>]*>/gi, '');
   // 1. Extrai blocos ```ui ou ```json ou ``` com json
   let txt = String(raw || '').replace(/```(?:ui|json)?\s*([\s\S]*?)```/gi, (bloco, j) => {
     try {
@@ -1095,6 +1216,9 @@ async function send(text) {
     if (typeof atualizarProgresso === 'function') atualizarProgresso();
     aviso('err', ''); aviso('lento', sec > 45 ? `A última resposta levou ${Math.round(sec)} s.` : '');
     const { segs, ui } = parse(j.reply || ''); ui.forEach(widget);
+    if (j.midia && ((Array.isArray(j.midia.imagens) && j.midia.imagens.length) || (Array.isArray(j.midia.links) && j.midia.links.length))) {
+      widget({ type: 'gallery', title: 'Fotos e Links da Pesquisa', imagens: j.midia.imagens || [], links: j.midia.links || [] });
+    }
     chatResponde({ segs, rastro: j.rastro, sec }); busy = false; render();
     if (segs.length && mode === 'voice') await say(segs);
     else if (segs.length) { face(segs[0].emo); cap(segs.map(s => s.text).join(' '), 15000); } else face('alegre');
@@ -1319,6 +1443,18 @@ function widget(w) {
       const rows = Array.isArray(w.rows) ? w.rows : [];
       b.innerHTML = `<div class="rolar"><table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${(Array.isArray(r) ? r : [r]).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     },
+    gallery() {
+      const imgs = Array.isArray(w.imagens) ? w.imagens : [];
+      const lnks = Array.isArray(w.links) ? w.links : [];
+      b.innerHTML = `<div class="info-box" style="display:flex;flex-direction:column;gap:10px">
+        ${imgs.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px">${imgs.map(im => `
+          <a href="${esc(im.link || im.url)}" target="_blank" rel="noopener" style="display:block;border-radius:10px;overflow:hidden;border:1px solid var(--ln);background:#0c0c12;aspect-ratio:4/3" title="${esc(im.alt || 'Abrir imagem')}">
+            <img src="${esc(im.url)}" alt="${esc(im.alt || '')}" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block">
+          </a>`).join('')}</div>` : ''}
+        ${lnks.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${lnks.map(lk => `
+          <a class="pill" href="${esc(lk.url)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;text-decoration:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(lk.url)}">↗ ${esc(lk.titulo || lk.fonte || lk.url)}</a>`).join('')}</div>` : ''}
+      </div>`;
+    },
     image() {
       const u = String(w.url || w.src || '').trim();
       const pr = String(w.prompt || w.text || '').trim();
@@ -1336,7 +1472,19 @@ function widget(w) {
         </div>` : ''}
       </div>`;
     },
-    cards() { b.innerHTML = L.map(i => `<div class="cd"><b>${esc(i.title)}</b><p>${esc(i.text)}</p>${/^https?:\/\//.test(i.url || '') ? `<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(host(i.url))}</a>` : ''}</div>`).join(''); },
+    cards() {
+      const ehImgUrl = u => /^https?:\/\//i.test(u || '') && (/\.(?:png|jpe?g|webp|gif|avif)(?:\?|$)/i.test(u) || /encrypted-tbn\d*\.gstatic\.com|tse\d*\.mm\.bing\.net|ytimg\.com|wikimedia\.org.*\/thumb/i.test(u));
+      b.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px">${L.map(i => {
+        const imgSrc = [i.image, i.img, i.thumbnail, i.src, ehImgUrl(i.url) ? i.url : ''].find(x => /^https?:\/\//i.test(x || ''));
+        const linkHref = /^https?:\/\//i.test(i.link || '') ? i.link : (/^https?:\/\//i.test(i.url || '') ? i.url : imgSrc || '');
+        return `<div class="cd" style="display:flex;flex-direction:column;gap:6px">
+          ${imgSrc ? `<a href="${esc(linkHref || imgSrc)}" target="_blank" rel="noopener" style="display:block;border-radius:8px;overflow:hidden;border:1px solid var(--ln);background:#0c0c12;aspect-ratio:4/3"><img src="${esc(imgSrc)}" alt="${esc(i.title || '')}" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.parentElement.remove()"></a>` : ''}
+          <b>${esc(i.title)}</b>
+          ${i.text ? `<p style="margin:0">${esc(i.text)}</p>` : ''}
+          ${linkHref && !ehImgUrl(linkHref) ? `<a href="${esc(linkHref)}" target="_blank" rel="noopener">${esc(host(linkHref))}</a>` : ''}
+        </div>`;
+      }).join('')}</div>`;
+    },
     spotify() {
       // Se veio como ação de controle (play, pause, next, prev, volume)
       if (w.acao) {
@@ -1487,13 +1635,36 @@ $('#mic').onclick = () => {
   if (speaking) return interrupt();
   setMic(!muted);
 };
+window.addEventListener('keydown', e => {
+  const acc = String(window.micAtalhoAtual || 'CommandOrControl+Shift+M').trim();
+  if (!acc) return;
+  const parts = acc.split('+').map(s => s.trim().toLowerCase());
+  const reqCtrl = parts.includes('commandorcontrol') || parts.includes('ctrl') || parts.includes('control');
+  const reqAlt = parts.includes('alt');
+  const reqShift = parts.includes('shift');
+  const key = parts.find(p => !['commandorcontrol', 'ctrl', 'control', 'alt', 'shift', 'super', 'meta'].includes(p));
+  if (!key) return;
+  if ((e.ctrlKey || e.metaKey) !== reqCtrl || e.altKey !== reqAlt || e.shiftKey !== reqShift) return;
+  const k = e.key.toLowerCase();
+  if (k === key || (key === 'space' && k === ' ')) {
+    e.preventDefault();
+    $('#mic').click();
+  }
+});
 
 /* ---------- Stream Deck (celular) ---------- */
 try {
   const sd = new EventSource('/api/streamdeck/ui');
   sd.addEventListener('comando', e => {
     let d = {}; try { d = JSON.parse(e.data || '{}'); } catch { return; }
-    if (d.tipo === 'toggle-mic') setMic(!!d.mudo);
+    if (d.tipo === 'toggle-mic') {
+      const mudo = !!d.mudo;
+      if (!mudo) {
+        if (mode === 'text') modo('voice');
+        if (!awake) { acordar().then(() => setMic(false)).catch(() => {}); return; }
+      }
+      setMic(mudo);
+    }
     else if (d.tipo === 'modelo' && d.modelo) {
       window.modeloChatAtual = String(d.modelo);
       try { localStorage.setItem('furana-modelo-chat', window.modeloChatAtual); } catch {}
@@ -2180,8 +2351,9 @@ $('#acordar button').onclick = acordar;
       rec.interimResults = true;
       rec.onresult = ev => {
         for (let i = ev.resultIndex; i < ev.results.length; i++) {
-          const t = (ev.results[i][0].transcript || '').toLowerCase();
-          if (t.includes('furana') || t.includes('fúrana')) {
+          const t = (ev.results[i][0].transcript || '').trim();
+          const res = extrairOrdemComNome(t);
+          if (res.ok) {
             fetch('/api/app/mostrar', { method: 'POST' }).catch(() => {});
             if (!awake) acordar();
           }

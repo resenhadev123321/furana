@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Furana — Barra Superior</title>
+<style>
+html, body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  scrollbar-width: none;
+}
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
+#island {
+  --bg: rgba(246, 248, 251, .86);
+  --ink: #131922;
+  --sub: #5a6574;
+  --line: rgba(19, 25, 34, .11);
+  --chip: rgba(255, 255, 255, .92);
+  --btn: rgba(19, 25, 34, .08);
+  --btn-h: rgba(19, 25, 34, .16);
+  --acc: #b9a2ff;
+  --rec: #e5484d;
+  --ok: #22a559;
+  --glow: color-mix(in srgb, var(--acc) 26%, transparent);
+  --ease: cubic-bezier(.22, 1.2, .3, 1);
+
+  position: fixed;
+  top: 6px;
+  left: 50%;
+  z-index: 2147483000;
+  width: 118px;
+  height: 34px;
+  border-radius: 17px;
+  transform: translateX(-50%);
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  backdrop-filter: blur(24px) saturate(1.5);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .45) inset, 0 0 22px var(--glow), 0 10px 28px rgba(0, 0, 0, .38);
+  font: 500 13px/1.3 "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: pan-y;
+  transition: width .24s var(--ease), height .24s var(--ease), border-radius .24s var(--ease), box-shadow .25s, background .2s;
+}
+#island[data-theme="dark"] {
+  --bg: rgba(16, 18, 26, .88);
+  --ink: #eef2f7;
+  --sub: #98a3b3;
+  --line: rgba(255, 255, 255, .12);
+  --chip: rgba(255, 255, 255, .09);
+  --btn: rgba(255, 255, 255, .11);
+  --btn-h: rgba(255, 255, 255, .21);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .14) inset, 0 0 24px var(--glow), 0 12px 32px rgba(0, 0, 0, .55);
+}
+#island[data-style="solido"] { --bg: #f6f8fb; }
+#island[data-theme="dark"][data-style="solido"] { --bg: #11131b; }
+#island:not([data-state="idle"]) { border-radius: 26px; }
+#island[data-state="rec"], #island[data-state="voice"] { border-radius: 24px; }
+#island:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+#island.ping { animation: isl-ping .9s ease-out; }
+@keyframes isl-ping {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acc) 75%, transparent), 0 12px 32px rgba(0, 0, 0, .4); }
+  100% { box-shadow: 0 0 0 16px transparent, 0 12px 32px rgba(0, 0, 0, .4); }
+}
+
+#isl-box { position: absolute; inset: 0; opacity: 1; transition: opacity .09s ease; }
+#isl-box.out { opacity: 0; }
+
+.v { position: absolute; inset: 0; display: flex; align-items: center; gap: 12px; padding: 12px 16px 18px; }
+.v.idle { justify-content: center; gap: 7px; padding: 0 10px; }
+.idle-mic { border: 0; background: var(--btn); color: var(--ink); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0; flex: none; transition: background .15s, color .15s, transform .1s; }
+.idle-mic:hover { background: var(--btn-h); }
+.idle-mic:active { transform: scale(.9); }
+.idle-mic.on { background: color-mix(in srgb, var(--acc) 24%, transparent); color: var(--acc); }
+.idle-mic.off { color: var(--sub); opacity: .75; }
+.idle-clock { font-size: 11.5px; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--acc); animation: isl-pulse 2.4s ease-in-out infinite; flex: none; }
+.dot.ok { background: var(--ok); }
+.dot.err { background: var(--rec); }
+@keyframes isl-pulse { 50% { opacity: .35; transform: scale(.8); } }
+
+.bot rect.e { transform-box: fill-box; transform-origin: center; animation: isl-blink 5s infinite; fill: var(--acc); }
+@keyframes isl-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+#island[data-state="scan"] .bot rect.e { animation: isl-look 1.1s ease-in-out infinite; }
+@keyframes isl-look { 0%, 100% { transform: translateX(-1.5px); } 50% { transform: translateX(1.5px); } }
+.orb-mini { width: 22px; height: 22px; flex: none; display: block; border-radius: 50%; pointer-events: none; filter: drop-shadow(0 0 6px var(--glow)); }
+
+.ico { flex: none; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--chip); box-shadow: 0 0 0 1px var(--line); }
+.bd { min-width: 0; flex: 1; }
+.k { font-size: 11px; color: var(--sub); display: flex; align-items: center; gap: 6px; }
+.t { font-size: 14.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s { font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.big { font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1; }
+.hrs { display: flex; gap: 12px; justify-content: flex-end; margin-top: 6px; }
+.hrs div { text-align: center; font-size: 11px; color: var(--sub); }
+.hrs b { display: block; font-size: 12.5px; color: var(--ink); font-weight: 650; }
+
+.news { align-items: stretch; }
+.img { flex: none; width: 88px; border-radius: 14px; background: linear-gradient(135deg, var(--acc), #e5484d 60%, #7b3fe4); box-shadow: 0 0 0 1px var(--line); background-size: cover; background-position: center; }
+.news .t { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+.row { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.btn {
+  border: 0;
+  background: var(--btn);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: background .15s, transform .1s;
+}
+.btn:hover { background: var(--btn-h); }
+.btn:active { transform: scale(.94); }
+.btn.ic { width: 30px; height: 30px; padding: 0; }
+.btn.pri { background: var(--acc); color: #0e1018; }
+#island[data-theme="light"] .btn.pri { color: #fff; }
+.btn.dan { background: var(--rec); color: #fff; }
+
+.top-tools { display: flex; gap: 4px; flex: none; align-items: center; }
+.prog { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--sub); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.bar { flex: 1; height: 4px; border-radius: 2px; background: var(--btn); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--acc); border-radius: 2px; transition: width .6s linear; }
+
+.eq { display: flex; align-items: flex-end; gap: 2px; height: 16px; flex: none; }
+.eq i { width: 2.5px; background: var(--acc); border-radius: 2px; animation: isl-eq 1s ease-in-out infinite; }
+.eq i:nth-child(2n) { animation-delay: -.3s; }
+.eq i:nth-child(3n) { animation-delay: -.6s; }
+@keyframes isl-eq { 0%, 100% { height: 4px; } 50% { height: 16px; } }
+.paused .eq i { animation-play-state: paused; height: 4px; }
+
+.ring { flex: none; position: relative; width: 58px; height: 58px; }
+.ring svg { transform: rotate(-90deg); }
+.ring span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ring circle.f { transition: stroke-dashoffset .5s ease; }
+
+.steps { display: grid; gap: 2px; font-size: 11.5px; margin-top: 4px; }
+.steps div { display: flex; gap: 6px; align-items: center; color: var(--sub); }
+.steps .ok { color: var(--ink); }
+.steps .ok::before { content: "✓"; color: var(--ok); font-weight: 800; }
+.steps .wt::before { content: "•"; opacity: .5; }
+
+.app { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 15px; }
+
+.ask-form { display: flex; gap: 6px; align-items: center; width: 100%; }
+.ask-inp {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--chip);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+.ask-inp:focus { border-color: var(--acc); }
+.ask-resp { font-size: 12px; color: var(--sub); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reply-wrap { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; padding: 11px 15px 12px; overflow: hidden; }
+.reply-head { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; }
+.reply-body {
+  flex: 1;
+  min-height: 36px;
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  padding-right: 2px;
+  user-select: text;
+  cursor: text;
+}
+.reply-q { font-size: 11px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reply-imgs { display: flex; gap: 7px; overflow-x: auto; padding: 2px 0; flex: none; }
+.reply-img { flex: none; width: 92px; height: 64px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--chip); cursor: pointer; padding: 0; position: relative; }
+.reply-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.reply-links { display: flex; gap: 5px; flex-wrap: wrap; max-height: 48px; overflow-y: auto; flex: none; }
+.reply-lnk {
+  border: 1px solid var(--line);
+  background: var(--chip);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.reply-lnk:hover { border-color: var(--acc); background: var(--btn-h); }
+.reply-lnk b { color: var(--acc); font-weight: 650; }
+.reply-charts { display: grid; gap: 6px; flex: none; max-height: 104px; overflow-y: auto; }
+.reply-chart {
+  background: var(--chip);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 7px 10px;
+}
+.reply-chart-t { font-size: 11px; font-weight: 650; color: var(--sub); margin-bottom: 4px; display: flex; justify-content: space-between; }
+.reply-stats { display: flex; gap: 6px; flex-wrap: wrap; }
+.reply-stat { background: var(--btn); border-radius: 9px; padding: 4px 8px; font-size: 11px; }
+.reply-stat b { display: block; font-size: 12.5px; color: var(--acc); }
+
+.prefs { flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; padding: 12px 16px 18px; }
+.prefs-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sw { width: 20px; height: 20px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; transition: transform .12s; }
+.sw:hover { transform: scale(1.12); }
+.sw.on { border-color: var(--ink); transform: scale(1.12); }
+
+.v { position: absolute; inset: 0; display: flex; align-items: center; gap: 12px; padding: 10px 15px 30px; }
+.v.idle { justify-content: center; gap: 7px; padding: 0 10px; }
+.v.reply-wrap { padding: 11px 15px 12px; }
+.tabsbar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  z-index: 5;
+}
+.tabp {
+  border: 0;
+  background: transparent;
+  color: var(--sub);
+  border-radius: 999px;
+  padding: 2px 7px;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.tabp:hover { background: var(--btn); color: var(--ink); }
+.tabp.on { background: var(--acc); color: #0e1018; }
+#island[data-theme="light"] .tabp.on { color: #fff; }
+.tabnav { border: 0; background: var(--btn); color: var(--ink); width: 18px; height: 18px; border-radius: 50%; font: inherit; font-size: 11px; line-height: 1; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.tabnav:hover { background: var(--btn-h); }
+
+@media (prefers-reduced-motion: reduce) {
+  #island, #isl-box, .bar i, .dots i, .ring circle.f { transition-duration: .01s; }
+  .dot, .bot rect.e, .eq i, #island.ping { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<div id="island" data-state="idle" data-theme="dark" data-style="vidro" role="button" tabindex="0" aria-label="Abrir barra superior Furana">
+  <div id="isl-box"></div>
+</div>
+<div id="isl-live" aria-live="polite" style="position:absolute;left:-9999px"></div>
+
+<script src="dot-orb.js"></script>
+<script>
+(() => {
+  const el = document.getElementById('island');
+  const box = document.getElementById('isl-box');
+  const live = document.getElementById('isl-live');
+  const bridge = window.IslandBridge || null;
+
+  const CORES = ['#b9a2ff', '#ff6b9d', '#4ade80', '#60a5fa', '#fbbf24', '#f87171', '#a78bfa', '#34d399'];
+
+  const SIZE = {
+    idle: [142, 34],
+    clock: [432, 114],
+    weather: [460, 156],
+    news: [484, 158],
+    music: [446, 126],
+    voice: [468, 118],
+    scan: [436, 140],
+    timer: [420, 118],
+    notif: [418, 88],
+    reply: [498, 250],
+    prefs: [478, 186],
+  };
+
+  let CYCLE = ['clock', 'weather', 'news', 'music', 'voice', 'scan', 'timer'];
+  const TAB_LABELS = { clock: 'Agenda', weather: 'Clima', news: 'Notícias', music: 'Música', voice: 'Pesquisa', scan: 'PC', timer: 'Foco' };
+  const KEEP = new Set(['voice', 'scan', 'timer', 'prefs']);
+
+  const D = {
+    nome: 'Furana',
+    personalidade: 'furana',
+    personalidades: [],
+    tema: 'escuro',
+    cor: '#b9a2ff',
+    posicao: 'centro',
+    estilo: 'vidro',
+    sempreNoTopo: true,
+    opencodeOk: false,
+    micMudo: false,
+    agenda: [],
+    weather: { temp: '--', cond: 'Carregando…', city: 'Localizando…', min: '--', max: '--', hours: [] },
+    news: [{ src: 'Notícias', t: 'Carregando manchetes…', s: 'Aguarde um instante', url: '' }],
+    music: { label: 'Spotify', t: 'Nenhuma música tocando', a: 'Toque em play para iniciar', pos: 0, dur: 180, playing: false },
+    notif: { app: 'F', color: '#b9a2ff', t: 'Furana', s: 'Tudo pronto' },
+    voiceResp: '',
+    voiceBusy: false,
+    reply: { nome: 'Furana', pergunta: '', texto: '' },
+    scan: { pct: 0, steps: [['Memória RAM', 1], ['OpenCode IA', 0], ['Rede Tor / Obsidian', 0]] },
+    timer: { left: 1500, total: 1500, label: 'Foco (25 min)', run: false },
+  };
+
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  const bot = w => `<svg class="bot" width="${w}" height="${w * .8}" viewBox="0 0 20 16" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="5" fill="#1b2330"/><rect class="e" x="5" y="6" width="3" height="4" rx="1.5"/><rect class="e" x="12" y="6" width="3" height="4" rx="1.5"/></svg>`;
+  const sv = (d, f = 'currentColor', w = 15) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="${f}" aria-hidden="true">${d}</svg>`;
+  const IC = {
+    prev: sv('<path d="M6 5h2v14H6zM20 5v14L9.5 12z"/>'),
+    next: sv('<path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/>'),
+    play: sv('<path d="M7 4.5v15l13-7.5z"/>'),
+    pause: sv('<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>'),
+    x: sv('<path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/>'),
+    gear: sv('<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm9 3.5-2.1-.9a7.5 7.5 0 0 0-.6-1.4l.9-2.1-1.9-1.9-2.1.9c-.4-.3-.9-.5-1.4-.6L12 3h-2.6l-.9 2.1c-.5.1-1 .3-1.4.6l-2.1-.9-1.9 1.9.9 2.1c-.3.4-.5.9-.6 1.4L3 12v2.6l2.1.9c.1.5.3 1 .6 1.4l-.9 2.1 1.9 1.9 2.1-.9c.4.3.9.5 1.4.6l.9 2.1h2.6l.9-2.1c.5-.1 1-.3 1.4-.6l2.1.9 1.9-1.9-.9-2.1c.3-.4.5-.9.6-1.4l2.1-.9V12z" fill="none" stroke="currentColor" stroke-width="1.7"/>', 'none', 15),
+    micOn: sv('<path d="M12 15a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v7a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2z"/>', 'currentColor', 14),
+    micOff: sv('<path d="M15 9.4V5a3 3 0 0 0-5.94-.6L15 9.4zM17 12c0 .6-.1 1.18-.28 1.72l1.52 1.52A6.9 6.9 0 0 0 19 12h-2zm-5 7v3h2v-3.08c1.14-.17 2.2-.6 3.1-1.24l-1.46-1.46A5 5 0 0 1 7 12H5a7 7 0 0 0 6 6.92V19h1zM4.27 3 3 4.27l6 6V12a3 3 0 0 0 4.73 2.45l1.53 1.53L19.73 21 21 19.73 4.27 3z"/>', 'currentColor', 14),
+    openApp: sv('<path d="M14 3h7v7h-2V6.4l-9.3 9.3-1.4-1.4L17.6 5H14V3zM5 5h6v2H7v10h10v-4h2v6H5V5z"/>'),
+    cal: `<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="4" fill="#ffc43d"/><rect x="3" y="5" width="18" height="5" rx="2.5" fill="#f2a60f"/><rect x="7" y="13" width="4" height="4" rx="1" fill="#fff"/></svg>`,
+    cloud: `<svg width="38" height="38" viewBox="0 0 26 26" aria-hidden="true"><circle cx="9" cy="9" r="5" fill="#ffc43d"/><path d="M8 22a5 5 0 0 1 .6-9.9A6.5 6.5 0 0 1 21 14.5 3.8 3.8 0 0 1 20 22z" fill="#9aa8ba"/></svg>`,
+    note: `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v12" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round"/><circle cx="6.5" cy="18" r="2.5" fill="var(--acc)"/><circle cx="17.5" cy="16" r="2.5" fill="var(--acc)"/></svg>`,
+  };
+
+  const dots = () => `<div class="tabsbar"><button type="button" class="tabnav" data-act="prevTab" title="Aba anterior (←)">‹</button>${CYCLE.map(c => `<button type="button" class="tabp ${c === cur ? 'on' : ''}" data-act="goTab" data-val="${c}">${esc(TAB_LABELS[c] || c)}</button>`).join('')}<button type="button" class="tabnav" data-act="nextTab" title="Próxima aba (→)">›</button></div>`;
+  const btn = (act, label, cls = '', title = '') => `<button type="button" class="btn ${cls}" data-act="${act}" title="${esc(title || label)}" aria-label="${esc(title || label)}">${IC[label] || esc(label)}</button>`;
+  const ring = (pct, txt, col = 'var(--acc)') => {
+    const c = 2 * Math.PI * 23;
+    const p = Math.max(0, Math.min(100, Number(pct) || 0));
+    return `<div class="ring"><svg width="58" height="58" viewBox="0 0 58 58"><circle cx="29" cy="29" r="23" fill="none" stroke="var(--btn)" stroke-width="5.5"/><circle class="f" cx="29" cy="29" r="23" fill="none" stroke="${col}" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p / 100)}"/></svg><span>${txt}</span></div>`;
+  };
+
+  let cur = 'idle', dwell = null, goTimer = null, sizeTimer = null, newsI = 0, lastNotifId = '', mouseInside = false, idleOrb = null;
+
+  function hexParaRgb(hex) {
+    const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(String(hex || '').trim());
+    return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [185, 162, 255];
+  }
+  function montarIdleOrb() {
+    if (idleOrb) { try { idleOrb.destroy(); } catch {} idleOrb = null; }
+    const cv = box.querySelector('.orb-mini');
+    if (cv && typeof DotOrb === 'function') {
+      idleOrb = new DotOrb(cv, { dots: 26, autoState: false, tint: hexParaRgb(D.cor) });
+      idleOrb.setState(D.voiceBusy ? 'thinking' : 'idle');
+    }
+  }
+
+  // Click-through: deixa o mouse passar através da janela transparente quando está fora da ilha
+  function setIgnore(ign) {
+    if (bridge && typeof bridge.setIgnoreMouse === 'function') bridge.setIgnoreMouse(ign);
+  }
+  function syncWindowSize(w, h) {
+    if (bridge && typeof bridge.setSize === 'function') bridge.setSize(w, h);
+  }
+  setIgnore(true);
+  syncWindowSize(SIZE.idle[0], SIZE.idle[1]);
+  el.addEventListener('mouseenter', () => { mouseInside = true; setIgnore(false); clearTimeout(dwell); });
+  el.addEventListener('mouseleave', () => {
+    mouseInside = false;
+    setIgnore(true);
+    if (cur !== 'idle' && !KEEP.has(cur)) rest(2600);
+  });
+
+  function aplicarAparencia() {
+    el.dataset.theme = D.tema === 'claro' ? 'light' : 'dark';
+    el.dataset.style = D.estilo === 'solido' ? 'solido' : 'vidro';
+    if (D.cor) {
+      el.style.setProperty('--acc', D.cor);
+      if (idleOrb) idleOrb.setTint(hexParaRgb(D.cor));
+    }
+  }
+
+  function renderGrafico(g) {
+    if (!g) return '';
+    const pal = [D.cor || '#b9a2ff', '#4ade80', '#60a5fa', '#fbbf24', '#ff6b9d', '#34d399'];
+    if (g.type === 'stats' && Array.isArray(g.items)) {
+      return `<div class="reply-chart">${g.title ? `<div class="reply-chart-t">${esc(g.title)}</div>` : ''}<div class="reply-stats">${g.items.slice(0, 6).map(it => `<div class="reply-stat"><span>${esc(it.label || it.nome || '')}</span><b>${esc(it.value ?? it.valor ?? '')}</b></div>`).join('')}</div></div>`;
+    }
+    const labels = Array.isArray(g.labels) ? g.labels : [];
+    const data = Array.isArray(g.series?.[0]?.data) ? g.series[0].data.map(Number) : [];
+    if (!data.length) return '';
+    const W = 440, H = 68;
+    const max = Math.max(...data, 1);
+    const min = Math.min(...data, 0);
+    const span = Math.max(1e-6, max - min);
+    if (g.kind === 'pie') {
+      const tot = data.reduce((a, b) => a + Math.max(0, b), 0) || 1;
+      let acc = 0;
+      const r = 24, cx = 30, cy = 32, circ = 2 * Math.PI * r;
+      const arcs = data.slice(0, 6).map((v, i) => {
+        const frac = Math.max(0, v) / tot;
+        const dash = `${(frac * circ).toFixed(2)} ${circ.toFixed(2)}`;
+        const off = -(acc * circ);
+        acc += frac;
+        return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${pal[i % pal.length]}" stroke-width="10" stroke-dasharray="${dash}" stroke-dashoffset="${off.toFixed(2)}"/>`;
+      }).join('');
+      const leg = data.slice(0, 6).map((v, i) => `<div style="display:flex;align-items:center;gap:5px;font-size:10.5px"><i style="width:7px;height:7px;border-radius:2px;background:${pal[i % pal.length]}"></i><span>${esc(labels[i] || i + 1)}: <b>${v}</b></span></div>`).join('');
+      return `<div class="reply-chart"><div class="reply-chart-t">${esc(g.title || 'Gráfico')}</div><div style="display:flex;align-items:center;gap:12px"><svg width="64" height="64" viewBox="0 0 64 64" style="transform:rotate(-90deg);flex:none">${arcs}</svg><div style="display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;flex:1">${leg}</div></div></div>`;
+    }
+    if (g.kind === 'line') {
+      const pts = data.map((v, i) => {
+        const x = data.length === 1 ? W / 2 : 12 + (i / (data.length - 1)) * (W - 24);
+        const y = H - 18 - ((v - min) / span) * (H - 28);
+        return [x, y, v, labels[i] || ''];
+      });
+      const poly = pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+      return `<div class="reply-chart"><div class="reply-chart-t"><span>${esc(g.title || g.series?.[0]?.name || 'Gráfico')}</span><span>máx ${max}</span></div><svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="${pal[0]}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="${poly}"/>${pts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3" fill="${pal[0]}"/><text x="${p[0].toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="9" fill="currentColor" opacity=".65">${esc(String(p[3]).slice(0, 8))}</text>`).join('')}</svg></div>`;
+    }
+    const n = Math.min(data.length, 10);
+    const bw = Math.max(14, Math.floor((W - 20) / n) - 8);
+    const bars = data.slice(0, n).map((v, i) => {
+      const x = 10 + i * ((W - 20) / n);
+      const bh = Math.max(4, ((Math.max(0, v) / Math.max(1, max)) * (H - 26)));
+      const y = H - 16 - bh;
+      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}" rx="4" fill="${pal[i % pal.length]}" opacity=".9"/><text x="${(x + bw / 2).toFixed(1)}" y="${Math.max(9, y - 2).toFixed(1)}" text-anchor="middle" font-size="8.5" fill="currentColor" opacity=".85">${v}</text><text x="${(x + bw / 2).toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="8.5" fill="currentColor" opacity=".65">${esc(String(labels[i] || i + 1).slice(0, 7))}</text>`;
+    }).join('');
+    return `<div class="reply-chart"><div class="reply-chart-t"><span>${esc(g.title || g.series?.[0]?.name || 'Gráfico')}</span><span>${esc(g.series?.[0]?.name || '')}</span></div><svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}">${bars}</svg></div>`;
+  }
+
+  const V = {
+    idle: () => `<div class="v idle">
+      <canvas class="orb-mini" width="22" height="22" aria-hidden="true"></canvas>
+      <span class="idle-clock" data-clock></span>
+      <button type="button" class="idle-mic ${D.micMudo ? 'off' : 'on'}" data-act="toggleMic" title="${D.micMudo ? 'Ligar microfone (ouvir)' : 'Desligar microfone'}" aria-label="${D.micMudo ? 'Ligar microfone' : 'Desligar microfone'}">${D.micMudo ? IC.micOff : IC.micOn}</button>
+      ${D.music.playing ? '<div class="eq" style="height:12px"><i></i><i></i><i></i></div>' : `<span class="dot ${D.opencodeOk ? 'ok' : ''}"></span>`}
+    </div>`,
+    clock: () => {
+      const a = D.agenda[0];
+      return `<div class="v">
+        <div class="ico">${IC.cal}</div>
+        <div class="bd">
+          <div class="k">${esc(D.nome)} · <span data-clock></span></div>
+          <div class="t">${a ? esc(a.t) : 'Agenda livre'}</div>
+          <div class="s">${a ? esc(a.s) + (D.agenda.length > 1 ? ' · +' + (D.agenda.length - 1) + ' depois' : '') : 'Nada marcado para hoje'}</div>
+        </div>
+        <div class="top-tools">
+          ${btn('toggleMic', D.micMudo ? 'micOff' : 'micOn', 'ic' + (D.micMudo ? '' : ' pri'), D.micMudo ? 'Ligar microfone' : 'Desligar microfone')}
+          ${btn('openApp', 'openApp', 'ic', 'Abrir Furana')}
+          ${btn('prefs', 'gear', 'ic', 'Personalizar barra')}
+        </div>
+        ${dots()}
+      </div>`;
+    },
+    weather: () => {
+      const w = D.weather;
+      return `<div class="v">
+        <div style="display:flex;align-items:center;gap:10px">${IC.cloud}<div><div class="big">${esc(w.temp)}°</div><div class="s">${esc(w.cond)}</div></div></div>
+        <div class="bd">
+          <div class="t" style="text-align:right">📍 ${esc(w.city)}${w.regionName ? ', ' + esc(w.regionName) : ''}</div>
+          <div class="s" style="text-align:right">Mín ${esc(w.min)}° · Máx ${esc(w.max)}° ${w.umidade != null ? '· ' + w.umidade + '% umd' : ''}</div>
+          <div class="hrs">${(w.hours || []).map(h => `<div>${esc(h[0])}<b>${esc(h[1])}°</b>${esc(h[2])}</div>`).join('')}</div>
+        </div>
+        <div class="top-tools">${btn('refreshWeather', '↻', 'ic', 'Atualizar clima e localização')}</div>
+        ${dots()}
+      </div>`;
+    },
+    news: () => {
+      const n = D.news[newsI] || D.news[0];
+      return `<div class="v news">
+        <div class="img" ${n.img ? `style="background-image:url('${esc(n.img)}')"` : ''} aria-hidden="true"></div>
+        <div class="bd">
+          <div class="k">${esc(n.src)} · ${newsI + 1} de ${D.news.length}</div>
+          <div class="t">${esc(n.t)}</div>
+          <div class="s">${esc(n.s)}</div>
+          <div class="row">${btn('nextNews', 'Próxima')}${n.url ? btn('openNews', 'Abrir', 'pri') : ''}</div>
+        </div>
+        ${dots()}
+      </div>`;
+    },
+    music: () => {
+      const m = D.music;
+      return `<div class="v ${m.playing ? '' : 'paused'}">
+        <div class="ico">${IC.note}</div>
+        <div class="bd">
+          <div class="k">${esc(m.label || 'Spotify')}</div>
+          <div class="t">${esc(m.t || 'Nada tocando')}</div>
+          <div class="s">${esc(m.a || 'Controle nativo')}</div>
+          <div class="prog"><span data-mt>${fmt(m.pos)}</span><div class="bar"><i data-mb style="width:${m.dur ? Math.min(100, m.pos / m.dur * 100) : 0}%"></i></div><span>${fmt(m.dur || 180)}</span></div>
+        </div>
+        <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div style="display:flex;gap:4px">${btn('prevTrack', 'prev', 'ic', 'Anterior')}${btn('playTrack', m.playing ? 'pause' : 'play', 'ic pri', 'Tocar / Pausar')}${btn('nextTrack', 'next', 'ic', 'Próxima')}</div>
+        ${dots()}
+      </div>`;
+    },
+    voice: () => `<div class="v" style="flex-direction:column;align-items:stretch;justify-content:center;gap:6px;padding:10px 15px 30px">
+      <form class="ask-form" id="isl-ask-form">
+        <input type="text" class="ask-inp" id="isl-ask-inp" placeholder="Pesquisar ou perguntar para ${esc(D.nome)} (${esc(D.weather.city || 'PC')})…" autocomplete="off" ${D.voiceBusy ? 'disabled' : ''}>
+        <button type="submit" class="btn pri" ${D.voiceBusy ? 'disabled' : ''}>${D.voiceBusy ? '…' : 'Ir'}</button>
+        ${btn('toggleMic', D.micMudo ? 'micOff' : 'micOn', 'ic' + (D.micMudo ? '' : ' pri'), D.micMudo ? 'Ligar microfone' : 'Desligar microfone')}
+        ${btn('openApp', 'openApp', 'ic', 'Abrir Furana')}
+        ${btn('close', 'x', 'ic', 'Fechar')}
+      </form>
+      <div class="ask-resp" title="${esc(D.voiceResp)}">${esc(D.voiceResp || 'Pesquise lugares, clima, sites (com fotos e links) ou peça algo para ' + D.nome)}</div>
+      ${dots()}
+    </div>`,
+    scan: () => {
+      const s = D.scan;
+      return `<div class="v">
+        ${ring(s.pct, s.pct + '%')}
+        <div class="bd">
+          <div class="t">Status do PC · ${esc(D.nome)}</div>
+          <div class="steps">${s.steps.map(x => `<div class="${x[1] ? 'ok' : 'wt'}">${esc(x[0])}</div>`).join('')}</div>
+        </div>
+        <div class="top-tools">${btn('refreshSys', '↻', 'ic', 'Atualizar')}${btn('close', 'x', 'ic', 'Fechar')}</div>
+        ${dots()}
+      </div>`;
+    },
+    timer: () => {
+      const t = D.timer;
+      return `<div class="v">
+        ${ring(t.total ? (t.left / t.total * 100) : 0, `<b data-tm>${fmt(t.left)}</b>`)}
+        <div class="bd">
+          <div class="k">Cronômetro de Foco</div>
+          <div class="t">${esc(t.label)}</div>
+          <div class="row">
+            ${btn('t5', '5m')}${btn('t15', '15m')}${btn('t25', '25m')}
+          </div>
+        </div>
+        <div class="top-tools">
+          ${btn('tpause', t.run ? 'pause' : 'play', 'ic pri', t.run ? 'Pausar' : 'Iniciar')}
+          ${btn('close', 'x', 'ic', 'Fechar')}
+        </div>
+        ${dots()}
+      </div>`;
+    },
+    notif: () => {
+      const n = D.notif;
+      return `<div class="v">
+        <div class="app" style="background:${esc(n.color || 'var(--acc)')}">${esc(n.app || 'F')}</div>
+        <div class="bd"><div class="t">${esc(n.t)}</div><div class="s">${esc(n.s)}</div></div>
+        ${btn('openApp', 'Abrir', 'pri')}${btn('close', 'x', 'ic')}
+      </div>`;
+    },
+    reply: () => {
+      const r = D.reply;
+      const imgs = Array.isArray(r.imagens) ? r.imagens : [];
+      const lnks = Array.isArray(r.links) ? r.links : [];
+      const grafs = Array.isArray(r.graficos) ? r.graficos : [];
+      return `<div class="v reply-wrap">
+        <div class="reply-head">
+          <canvas class="orb-mini" width="20" height="20" aria-hidden="true"></canvas>
+          <div class="bd">
+            <div class="k">${esc(r.nome || D.nome)}${r.localizacao ? ' · 📍 ' + esc(r.localizacao) : ''} · <span data-clock></span></div>
+            ${r.pergunta ? `<div class="reply-q">“${esc(r.pergunta)}”</div>` : ''}
+          </div>
+          <div class="top-tools">
+            ${btn('askQuick', 'Pesquisar')}
+            ${btn('openApp', 'openApp', 'ic pri', 'Abrir janela principal')}
+            ${btn('close', 'x', 'ic', 'Fechar')}
+          </div>
+        </div>
+        <div class="reply-body">${esc(r.texto || 'Sem resposta.')}</div>
+        ${grafs.length ? `<div class="reply-charts">${grafs.map(renderGrafico).join('')}</div>` : ''}
+        ${imgs.length ? `<div class="reply-imgs">${imgs.map(im => `<button type="button" class="reply-img" data-act="openExt" data-val="${esc(im.link || im.url)}" title="${esc(im.alt || 'Abrir imagem')}"><img src="${esc(im.url)}" alt="${esc(im.alt || '')}" referrerpolicy="no-referrer" loading="lazy" onerror="this.closest('.reply-img').style.display='none'"></button>`).join('')}</div>` : ''}
+        ${lnks.length ? `<div class="reply-links">${lnks.map(lk => `<button type="button" class="reply-lnk" data-act="openExt" data-val="${esc(lk.url)}" title="${esc(lk.url)}"><b>↗</b><span>${esc(lk.titulo || lk.fonte || lk.url)}</span></button>`).join('')}</div>` : ''}
+      </div>`;
+    },
+    prefs: () => `<div class="v prefs">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <div class="t" style="font-size:13.5px">Personalização · ${esc(D.nome)}</div>
+        <div style="display:flex;gap:4px;align-items:center">
+          ${D.personalidades.length ? `<select id="isl-pers" class="btn" style="padding:3px 8px;max-width:130px" title="Personalidade">${D.personalidades.map(p => `<option value="${esc(p.id)}" ${p.id === D.personalidade ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>` : ''}
+          ${btn('close', 'x', 'ic', 'Fechar')}
+        </div>
+      </div>
+      <div class="prefs-row">
+        <span class="k">Tema:</span>
+        <button type="button" class="btn ${D.tema === 'escuro' ? 'pri' : ''}" data-act="temaEscuro">Escuro</button>
+        <button type="button" class="btn ${D.tema === 'claro' ? 'pri' : ''}" data-act="temaClaro">Claro</button>
+        <span class="k" style="margin-left:4px">Estilo:</span>
+        <button type="button" class="btn ${D.estilo === 'vidro' ? 'pri' : ''}" data-act="estVidro">Vidro</button>
+        <button type="button" class="btn ${D.estilo === 'solido' ? 'pri' : ''}" data-act="estSolido">Sólido</button>
+        <button type="button" class="btn ${D.sempreNoTopo ? 'pri' : ''}" data-act="toggleTopo" style="margin-left:auto" title="Sempre por cima">${D.sempreNoTopo ? 'Fixada' : 'Normal'}</button>
+      </div>
+      <div class="prefs-row">
+        <span class="k">Cor:</span>
+        ${CORES.map(c => `<button type="button" class="sw ${D.cor.toLowerCase() === c ? 'on' : ''}" data-act="setCor" data-val="${c}" style="background:${c}" title="${c}"></button>`).join('')}
+        <input type="color" id="isl-cor-custom" value="${esc(D.cor)}" title="Cor personalizada" style="width:22px;height:22px;border:0;background:transparent;padding:0;cursor:pointer">
+      </div>
+      <div class="prefs-row">
+        <span class="k">Posição:</span>
+        <button type="button" class="btn ${D.posicao === 'esquerda' ? 'pri' : ''}" data-act="posEsq">Esquerda</button>
+        <button type="button" class="btn ${D.posicao === 'centro' ? 'pri' : ''}" data-act="posCentro">Centro</button>
+        <button type="button" class="btn ${D.posicao === 'direita' ? 'pri' : ''}" data-act="posDir">Direita</button>
+        <button type="button" class="btn" style="margin-left:auto" data-act="openApp">Abrir App</button>
+        <button type="button" class="btn dan" data-act="quitApp" title="Encerrar completamente o app">Sair</button>
+      </div>
+    </div>`,
+  };
+
+  function renderCard(name, o = {}) {
+    cur = name;
+    box.innerHTML = V[name]();
+    box.classList.remove('out');
+    if (name === 'idle' || name === 'reply') montarIdleOrb();
+    else if (idleOrb) { try { idleOrb.destroy(); } catch {} idleOrb = null; }
+    el.setAttribute('aria-label', name === 'idle' ? 'Abrir barra superior' : 'Fechar barra superior');
+    bindForm();
+    tick();
+    if (!o.skipFetch) {
+      if (name === 'scan') carregarSistema();
+      if (name === 'music') carregarMusica();
+      if (name === 'clock') carregarAgenda();
+    }
+    if (!o.hold && !KEEP.has(name) && name !== 'idle' && !mouseInside) {
+      rest(name === 'reply' ? 16000 : name === 'notif' ? 4800 : 6000);
+    }
+  }
+
+  function go(name, o = {}) {
+    if (!V[name]) return;
+    clearTimeout(dwell);
+    clearTimeout(goTimer);
+    clearTimeout(sizeTimer);
+    const [w, h] = SIZE[name];
+    el.dataset.state = name;
+    el.style.width = w + 'px';
+    el.style.height = h + 'px';
+
+    // Atualização na mesma vista: re-renderiza direto sem piscar nem fade out
+    if (name === cur) {
+      if (!o.force) return;
+      syncWindowSize(w, h);
+      renderCard(name, { ...o, skipFetch: true });
+      return;
+    }
+
+    if (name === 'idle') sizeTimer = setTimeout(() => syncWindowSize(w, h), 240);
+    else syncWindowSize(w, h);
+
+    box.classList.add('out');
+    goTimer = setTimeout(() => {
+      renderCard(name, o);
+    }, 80);
+  }
+
+  function rest(ms) {
+    clearTimeout(dwell);
+    dwell = setTimeout(() => { if (!mouseInside) go('idle'); }, ms);
+  }
+
+  function step(d) {
+    const i = CYCLE.indexOf(cur);
+    if (i < 0) return;
+    go(CYCLE[(i + d + CYCLE.length) % CYCLE.length], { hold: mouseInside });
+  }
+
+  function bindForm() {
+    const corInp = box.querySelector('#isl-cor-custom');
+    if (corInp) {
+      corInp.addEventListener('click', e => e.stopPropagation());
+      corInp.addEventListener('change', e => { e.stopPropagation(); salvarPrefs({ cor: corInp.value }); });
+    }
+    const persSel = box.querySelector('#isl-pers');
+    if (persSel) {
+      persSel.addEventListener('click', e => e.stopPropagation());
+      persSel.addEventListener('change', e => {
+        e.stopPropagation();
+        const pid = persSel.value;
+        const pObj = D.personalidades.find(p => p.id === pid);
+        salvarPrefs({ personalidade: pid, nome: pObj?.nome || D.nome });
+      });
+    }
+    const f = box.querySelector('#isl-ask-form');
+    const inp = box.querySelector('#isl-ask-inp');
+    if (f && inp) {
+      inp.addEventListener('click', e => e.stopPropagation());
+      inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') go('idle'); });
+      setTimeout(() => { try { inp.focus(); } catch {} }, 40);
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const text = inp.value.trim();
+        if (!text || D.voiceBusy) return;
+        D.voiceBusy = true;
+        D.voiceResp = 'Pensando…';
+        go('voice', { force: true, hold: true });
+        try {
+          const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, origem: 'island' }) });
+          const j = await r.json();
+          const limpo = limparTextoResposta(j.reply || j.error || 'Sem resposta');
+          D.voiceResp = limpo.slice(0, 180) || 'Pronto!';
+          const imgs = Array.isArray(j?.midia?.imagens) ? j.midia.imagens : [];
+          const lnks = Array.isArray(j?.midia?.links) ? j.midia.links : [];
+          const grafs = Array.isArray(j?.midia?.graficos) ? j.midia.graficos : [];
+          D.voiceBusy = false;
+          if (imgs.length || lnks.length || grafs.length || limpo.length > 75) {
+            mostrarRespostaFurana({ nome: D.nome, pergunta: text, texto: j.reply || limpo, imagens: imgs, links: lnks, graficos: grafs, localizacao: D.weather?.city || '' });
+            return;
+          }
+        } catch (err) {
+          D.voiceResp = 'Erro: ' + err.message;
+        } finally {
+          D.voiceBusy = false;
+          if (cur === 'voice') go('voice', { force: true, hold: true });
+        }
+      };
+    }
+  }
+
+  function tick() {
+    const c = box.querySelector('[data-clock]');
+    if (c) c.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  setInterval(() => {
+    if (D.music.playing) {
+      D.music.pos = (D.music.pos + 1) % Math.max(1, D.music.dur || 180);
+      if (cur === 'music') {
+        const b = box.querySelector('[data-mb]');
+        const t = box.querySelector('[data-mt]');
+        if (b) b.style.width = Math.min(100, D.music.pos / (D.music.dur || 180) * 100) + '%';
+        if (t) t.textContent = fmt(D.music.pos);
+      }
+    }
+    if (D.timer.run && D.timer.left > 0) {
+      D.timer.left--;
+      if (D.timer.left === 0) {
+        D.timer.run = false;
+        notificar({ app: '⏱', color: '#e5484d', t: 'Tempo acabou!', s: D.timer.label });
+      } else if (cur === 'timer') {
+        const tm = box.querySelector('[data-tm]');
+        if (tm) tm.textContent = fmt(D.timer.left);
+      }
+    }
+    tick();
+  }, 1000);
+
+  function limparTextoResposta(raw) {
+    return String(raw || '')
+      .replace(/<(?:antml:)?function_calls[\s\S]*?(?:<\/(?:antml:)?function_calls>|$)/gi, '')
+      .replace(/<tool_call[\s\S]*?(?:<\/tool_call>|$)/gi, '')
+      .replace(/<\/?(?:antml:[a-z0-9_:-]+|function_calls|invoke|parameter|tool_call)\b[^>]*>/gi, '')
+      .replace(/```(?:ui|json)?[\s\S]*?```/gi, '')
+      .replace(/\[emo:\s*\w+\s*\]/gi, '')
+      .replace(/!\[[^\]]*\]\([^)]+\)/g, '')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '$1')
+      .replace(/^\|[-:\s|]+\|$/gm, '')
+      .replace(/^#{1,6}\s+/gm, '')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+  function mostrarRespostaFurana(r) {
+    const texto = limparTextoResposta(r?.texto || '');
+    const imagens = Array.isArray(r?.imagens) ? r.imagens : [];
+    const links = Array.isArray(r?.links) ? r.links : [];
+    const graficos = Array.isArray(r?.graficos) ? r.graficos : [];
+    if (!texto && !imagens.length && !links.length && !graficos.length) return;
+    D.reply = { nome: r?.nome || D.nome, pergunta: r?.pergunta || '', texto: texto || 'Resultados encontrados:', imagens, links, graficos, localizacao: r?.localizacao || '' };
+    const linhasEst = Math.min(12, Math.max(2, Math.ceil(D.reply.texto.length / 64) + (D.reply.texto.match(/\n/g)?.length || 0)));
+    const textoH = Math.min(185, Math.max(54, linhasEst * 17));
+    const extraH = (graficos.length ? 92 : 0) + (imagens.length ? 72 : 0) + (links.length ? 36 : 0);
+    SIZE.reply = [536, Math.min(390, Math.max(160, 68 + textoH + extraH))];
+    el.classList.remove('ping');
+    void el.offsetWidth;
+    el.classList.add('ping');
+    live.textContent = (D.reply.nome || 'Furana') + ': ' + D.reply.texto;
+    go('reply', { force: true });
+  }
+  function notificar(n) {
+    D.notif = { ...D.notif, ...n };
+    el.classList.remove('ping');
+    void el.offsetWidth;
+    el.classList.add('ping');
+    live.textContent = (D.notif.t || '') + '. ' + (D.notif.s || '');
+    go('notif', { force: true });
+  }
+
+  async function salvarPrefs(parcial) {
+    Object.assign(D, parcial);
+    aplicarAparencia();
+    try {
+      if (parcial.tema) localStorage.setItem('furana-tema', D.tema);
+      if (parcial.cor) localStorage.setItem('furana-cor', D.cor);
+    } catch {}
+    if (cur === 'prefs') go('prefs', { force: true, hold: true });
+    try {
+      await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          tema: D.tema,
+          cor: D.cor,
+          personalidade: D.personalidade,
+          islandBar: { ativa: true, posicao: D.posicao, estilo: D.estilo, sempreNoTopo: D.sempreNoTopo },
+        }),
+      });
+    } catch {}
+  }
+
+  async function carregarSettings() {
+    try {
+      const r = await fetch('/api/settings');
+      if (!r.ok) return;
+      const s = await r.json();
+      D.tema = s.tema === 'claro' ? 'claro' : 'escuro';
+      D.cor = s.cor || '#b9a2ff';
+      D.personalidade = s.personalidade || 'furana';
+      if (Array.isArray(s.personalidades)) D.personalidades = s.personalidades;
+      const pObj = D.personalidades.find(p => p.id === D.personalidade);
+      D.nome = pObj?.nome || 'Furana';
+      if (s.islandBar) {
+        D.posicao = s.islandBar.posicao || 'centro';
+        D.estilo = s.islandBar.estilo || 'vidro';
+        D.sempreNoTopo = s.islandBar.sempreNoTopo !== false;
+        if (Array.isArray(s.islandBar.ciclo) && s.islandBar.ciclo.length) CYCLE = s.islandBar.ciclo;
+      }
+      aplicarAparencia();
+      if (cur !== 'idle' && cur !== 'voice') go(cur, { force: true, hold: true });
+    } catch {}
+  }
+
+  async function carregarAgenda() {
+    try {
+      const r = await fetch('/api/dados');
+      if (!r.ok) return;
+      const d = await r.json();
+      const agora = new Date();
+      const evs = (d.eventos || [])
+        .filter(e => e.inicio && new Date(e.fim || e.inicio) >= agora)
+        .sort((a, b) => String(a.inicio).localeCompare(String(b.inicio)))
+        .slice(0, 5)
+        .map(e => ({ t: e.titulo || 'Evento', s: (e.inicio || '').replace('T', ' ').slice(5, 16) + (e.local ? ' · ' + e.local : '') }));
+      D.agenda = evs;
+      const nfs = d.notificacoes || [];
+      if (nfs.length) {
+        const u = nfs[0];
+        const nid = String(u.id || u.em || u.titulo);
+        if (lastNotifId && nid !== lastNotifId && !u.lida) {
+          notificar({ app: D.nome[0] || 'F', color: D.cor, t: u.titulo || D.nome, s: u.texto || '' });
+        }
+        lastNotifId = nid;
+      }
+      if (cur === 'clock') go('clock', { force: true, hold: mouseInside });
+    } catch {}
+  }
+
+  async function carregarClima(forcar = false) {
+    try {
+      const r = await fetch('/api/island/weather' + (forcar ? '?refresh=1' : ''));
+      if (!r.ok) return;
+      const w = await r.json();
+      if (w && w.ok) { D.weather = w; if (cur === 'weather') go('weather', { force: true, hold: mouseInside }); }
+    } catch {}
+  }
+
+  async function carregarNoticias() {
+    try {
+      const r = await fetch('/api/island/news');
+      if (!r.ok) return;
+      const j = await r.json();
+      if (j && Array.isArray(j.items) && j.items.length) {
+        D.news = j.items;
+        newsI = newsI % D.news.length;
+        if (cur === 'news') go('news', { force: true, hold: mouseInside });
+      }
+    } catch {}
+  }
+
+  async function carregarMusica() {
+    try {
+      const r = await fetch('/api/spotify/estado');
+      if (!r.ok) return;
+      const j = await r.json();
+      const f = j.faixa || {};
+      D.music.playing = Boolean(j.tocando);
+      if (f.nome) {
+        D.music.label = j.tocando ? 'Tocando no Spotify' : 'Pausado no Spotify';
+        D.music.t = f.nome;
+        D.music.a = f.artista || f.album || '';
+        if (f.duracaoMs) D.music.dur = Math.max(1, Math.round(f.duracaoMs / 1000));
+      } else {
+        D.music.label = 'Spotify';
+        D.music.t = 'Nenhuma música tocando';
+        D.music.a = 'Clique em Play para continuar';
+      }
+      if (cur === 'music' || cur === 'idle') {
+        if (cur === 'idle') { box.innerHTML = V.idle(); montarIdleOrb(); tick(); }
+        else go('music', { force: true, hold: mouseInside });
+      }
+    } catch {}
+  }
+
+  async function carregarSistema() {
+    try {
+      const r = await fetch('/api/island/system');
+      if (!r.ok) return;
+      const s = await r.json();
+      D.opencodeOk = Boolean(s.opencode);
+      if (s.micMudo !== undefined) D.micMudo = Boolean(s.micMudo);
+      D.scan = {
+        pct: s.ramPct || 0,
+        steps: [
+          [`RAM ${s.ramUsadaGb}/${s.ramTotalGb} GB (${s.ramPct}%)`, s.ramPct < 88 ? 1 : 0],
+          [`OpenCode IA: ${s.opencode ? 'online' : 'offline'}`, s.opencode ? 1 : 0],
+          [`Tor: ${s.tor ? 'ativo' : 'parado'} · Obsidian: ${s.obsidian ? 'conectado' : 'livre'}`, (s.tor || s.obsidian) ? 1 : 0],
+        ],
+      };
+      if (cur === 'scan') go('scan', { force: true, hold: true });
+      if (cur === 'idle') {
+        const dotEl = box.querySelector('.dot');
+        if (dotEl) dotEl.classList.toggle('ok', D.opencodeOk);
+      }
+    } catch {}
+  }
+
+  async function toggleMic() {
+    D.micMudo = !D.micMudo;
+    if (cur === 'idle' || cur === 'clock' || cur === 'voice') go(cur, { force: true, hold: mouseInside });
+    try {
+      const r = await fetch('/api/island/mic', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ mudo: D.micMudo }),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        D.micMudo = Boolean(j.mudo);
+        if (cur === 'idle' || cur === 'clock' || cur === 'voice') go(cur, { force: true, hold: mouseInside });
+      }
+    } catch {}
+  }
+
+  const actions = {
+    openApp: () => fetch('/api/island/open-app', { method: 'POST' }).catch(() => {}),
+    quitApp: () => fetch('/api/island/quit', { method: 'POST' }).catch(() => {}),
+    openExt: (b) => { const u = b?.dataset?.val; if (u) fetch('/api/island/open-url', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: u }) }).catch(() => {}); },
+    goTab: (b) => { const v = b?.dataset?.val; if (v && V[v]) go(v, { hold: true }); },
+    prevTab: () => step(-1),
+    nextTab: () => step(1),
+    refreshWeather: () => carregarClima(true),
+    askQuick: () => go('voice', { force: true, hold: true }),
+    toggleMic: () => toggleMic(),
+    prefs: () => go('prefs', { force: true, hold: true }),
+    close: () => go('idle'),
+    nextNews: () => { newsI = (newsI + 1) % D.news.length; go('news', { force: true, hold: mouseInside }); },
+    openNews: () => { const u = D.news[newsI]?.url; if (u) fetch('/api/island/open-url', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: u }) }).catch(() => {}); },
+    prevTrack: async () => { await fetch('/api/spotify/prev', { method: 'POST' }).catch(() => {}); setTimeout(carregarMusica, 500); },
+    nextTrack: async () => { await fetch('/api/spotify/next', { method: 'POST' }).catch(() => {}); setTimeout(carregarMusica, 500); },
+    playTrack: async () => {
+      await fetch(D.music.playing ? '/api/spotify/pause' : '/api/spotify/play', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
+      D.music.playing = !D.music.playing;
+      go('music', { force: true, hold: true });
+      setTimeout(carregarMusica, 600);
+    },
+    refreshSys: () => carregarSistema(),
+    tpause: () => { D.timer.run = !D.timer.run; go('timer', { force: true, hold: true }); },
+    t5: () => { D.timer = { left: 300, total: 300, label: 'Foco (5 min)', run: true }; go('timer', { force: true, hold: true }); },
+    t15: () => { D.timer = { left: 900, total: 900, label: 'Foco (15 min)', run: true }; go('timer', { force: true, hold: true }); },
+    t25: () => { D.timer = { left: 1500, total: 1500, label: 'Foco (25 min)', run: true }; go('timer', { force: true, hold: true }); },
+    temaEscuro: () => salvarPrefs({ tema: 'escuro' }),
+    temaClaro: () => salvarPrefs({ tema: 'claro' }),
+    estVidro: () => salvarPrefs({ estilo: 'vidro' }),
+    estSolido: () => salvarPrefs({ estilo: 'solido' }),
+    posEsq: () => salvarPrefs({ posicao: 'esquerda' }),
+    posCentro: () => salvarPrefs({ posicao: 'centro' }),
+    posDir: () => salvarPrefs({ posicao: 'direita' }),
+    toggleTopo: () => salvarPrefs({ sempreNoTopo: !D.sempreNoTopo }),
+    setCor: (btnEl) => salvarPrefs({ cor: btnEl?.dataset?.val || '#b9a2ff' }),
+  };
+
+  let x0 = null, swiped = false;
+  el.addEventListener('click', e => {
+    if (swiped) { swiped = false; return; }
+    if (e.target.closest('input, select, .reply-body')) return;
+    const b = e.target.closest('[data-act]');
+    if (b) { e.stopPropagation(); const fn = actions[b.dataset.act]; if (fn) fn(b); return; }
+    if (cur === 'idle') go(CYCLE[0] || 'clock', { hold: mouseInside });
+    else if (!KEEP.has(cur)) go('idle');
+  });
+  el.addEventListener('dblclick', e => {
+    if (e.target.closest('button, input')) return;
+    actions.openApp();
+  });
+  el.addEventListener('keydown', e => {
+    if (e.target.closest('input')) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+    if (e.key === 'Escape') go('idle');
+    if (e.key === 'ArrowRight') step(1);
+    if (e.key === 'ArrowLeft') step(-1);
+  });
+  el.addEventListener('wheel', e => {
+    if (cur !== 'idle' && CYCLE.includes(cur)) { e.preventDefault(); step(e.deltaY > 0 ? 1 : -1); }
+  }, { passive: false });
+  el.addEventListener('pointerdown', e => { x0 = e.clientX; });
+  el.addEventListener('pointerup', e => {
+    if (x0 !== null && cur !== 'idle' && CYCLE.includes(cur) && Math.abs(e.clientX - x0) > 40) {
+      swiped = true;
+      step(e.clientX < x0 ? 1 : -1);
+    }
+    x0 = null;
+  });
+
+  if (bridge && typeof bridge.onSync === 'function') {
+    bridge.onSync(data => {
+      if (!data) return;
+      if (data.tema) D.tema = data.tema;
+      if (data.cor) D.cor = data.cor;
+      if (data.nome) D.nome = data.nome;
+      if (data.micMudo !== undefined) D.micMudo = Boolean(data.micMudo);
+      if (data.pensando !== undefined) {
+        D.voiceBusy = Boolean(data.pensando);
+        if (idleOrb) idleOrb.setState(D.voiceBusy ? 'thinking' : 'idle');
+      }
+      if (data.islandBar) {
+        if (data.islandBar.posicao) D.posicao = data.islandBar.posicao;
+        if (data.islandBar.estilo) D.estilo = data.islandBar.estilo;
+        if (data.islandBar.sempreNoTopo !== undefined) D.sempreNoTopo = Boolean(data.islandBar.sempreNoTopo);
+      }
+      aplicarAparencia();
+      if (data.furanaReply) mostrarRespostaFurana(data.furanaReply);
+      else if (data.notify) notificar(data.notify);
+      else if (cur !== 'idle' && cur !== 'voice' && cur !== 'reply' && cur !== 'prefs') go(cur, { force: true, hold: true });
+    });
+  }
+
+  // Inicialização
+  box.innerHTML = V.idle();
+  montarIdleOrb();
+  tick();
+  carregarSettings();
+  carregarAgenda();
+  carregarClima();
+  carregarNoticias();
+  carregarMusica();
+  carregarSistema();
+
+  setInterval(carregarSettings, 10000);
+  setInterval(carregarAgenda, 20000);
+  setInterval(carregarMusica, 8000);
+  setInterval(carregarSistema, 20000);
+  setInterval(carregarClima, 15 * 60 * 1000);
+  setInterval(carregarNoticias, 10 * 60 * 1000);
+})();
+</script>
+</body>
+</html>
